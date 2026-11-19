@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.time.Instant;
 import java.util.List;
@@ -25,7 +26,9 @@ class ConsultaProdutoRepositoryTest {
     void shouldMapSourceLocalDateTimeToInstantInSaoPauloTimeZone() throws Exception {
 
         ResultSet resultSet = mock(ResultSet.class);
+        BigDecimal custoMedio = new BigDecimal("123.4567");
         when(resultSet.getString("CriadoEm")).thenReturn("2026-08-10 10:00:00");
+        when(resultSet.getBigDecimal("CustoMedio")).thenReturn(custoMedio);
         when(ufxJdbcTemplate.query(eq("consulta"), any(RowMapper.class)))
                 .thenAnswer(invocation -> {
                     RowMapper<?> mapper = invocation.getArgument(1);
@@ -35,6 +38,7 @@ class ConsultaProdutoRepositoryTest {
         var produto = repository.consultarUFX("consulta").getFirst();
 
         assertEquals(Instant.parse("2026-08-10T13:00:00Z"), produto.getCriadoEm());
+        assertEquals(custoMedio, produto.getCustoMedio());
     }
 
     @SuppressWarnings("unchecked")

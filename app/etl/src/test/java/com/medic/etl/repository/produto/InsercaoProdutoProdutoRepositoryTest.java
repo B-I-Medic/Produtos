@@ -1,11 +1,13 @@
 package com.medic.etl.repository.produto;
 
+import com.medic.etl.model.produto.Produto;
 import com.medic.etl.support.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.math.BigDecimal;
 import java.sql.PreparedStatement;
 import java.sql.Types;
 import java.time.Instant;
@@ -38,6 +40,7 @@ class InsercaoProdutoProdutoRepositoryTest {
 
         verify(jdbcTemplate).batchUpdate(sqlCaptor.capture(), setterCaptor.capture());
         assertTrue(sqlCaptor.getValue().contains("on conflict (viman, cod_empresa, cod_produto) do update"));
+        assertTrue(sqlCaptor.getValue().contains("custo_medio"));
         assertEquals(1, setterCaptor.getValue().getBatchSize());
 
         PreparedStatement ps = mock(PreparedStatement.class);
@@ -48,6 +51,7 @@ class InsercaoProdutoProdutoRepositoryTest {
         verify(ps).setString(3, "P1");
         verify(ps).setNull(7, Types.INTEGER);
         verify(ps).setNull(10, Types.TIMESTAMP_WITH_TIMEZONE);
+        verify(ps).setNull(11, Types.NUMERIC);
     }
 
     @Test
@@ -72,4 +76,23 @@ class InsercaoProdutoProdutoRepositoryTest {
         assertEquals(criadoEm, boundValue.toInstant());
         assertEquals(ZoneOffset.UTC, boundValue.getOffset());
     }
+
+    @Test
+    void shouldBindAverageCostAsBigDecimal() throws Exception {
+
+        BigDecimal custoMedio = new BigDecimal("123.4567");
+        var produto = TestDataFactory.produto("UFX", "01", "P1");
+        produto.setCustoMedio(custoMedio);
+        ArgumentCaptor<BatchPreparedStatementSetter> setterCaptor = ArgumentCaptor.forClass(BatchPreparedStatementSetter.class);
+
+        repository.inserirOuAtualizarEmLote(List.of(produto));
+
+        verify(jdbcTemplate).batchUpdate(anyString(), setterCaptor.capture());
+
+        PreparedStatement ps = mock(PreparedStatement.class);
+        setterCaptor.getValue().setValues(ps, 0);
+
+        verify(ps).setBigDecimal(11, custoMedio);
+    }
+
 }

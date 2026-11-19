@@ -49,6 +49,7 @@ public class ConsultaProdutoRepository {
         produto.setTipo(rs.getString("Tipo"));
         produto.setSituacao(rs.getString("Situacao"));
         produto.setCriadoPor(rs.getString("CriadoPor"));
+        produto.setCustoMedio(rs.getBigDecimal("CustoMedio"));
 
         String anvisa = rs.getString("Anvisa");
 

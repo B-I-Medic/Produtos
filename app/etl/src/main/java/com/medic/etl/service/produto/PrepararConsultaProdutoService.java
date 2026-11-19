@@ -3,13 +3,18 @@ package com.medic.etl.service.produto;
 import com.medic.etl.dto.consulta.ProdutoConsultaDTO;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Service
 public class PrepararConsultaProdutoService {
+
+    private static final List<String> CODIGOS_EMPRESA_UFX_PR01 = List.of("01", "03", "04", "05", "06", "13");
 
     private static final String CONSULTA_UFX = """
             SELECT
                 'UFX' AS Viman,
-                trim('01,03,04,05,06,13') AS CodEmpresa,
+                trim('%s') AS CodEmpresa,
                 TRIM(PR.PRCDPR) AS CodProduto,
                 TRIM(PR.PRNOME) AS Descricao,
                 TRIM(MA.MADESC) AS Marca,
@@ -38,8 +43,11 @@ public class PrepararConsultaProdutoService {
                     ELSE SUBSTRING(cast(PR.PRDTCD as char(8)), 1, 4) || '-' ||
                         SUBSTRING(cast(PR.PRDTCD as char(8)), 5, 2) || '-' ||
                         SUBSTRING(cast(PR.PRDTCD as char(8)), 7, 2) || ' 00:00:00'
-                END AS CriadoEm
-            FROM SYSADM.VETEPR01 AS PR
+                END AS CriadoEm,
+                PU.PUVRCM AS CustoMedio
+            FROM SYSADM.VETEPU AS PU
+            JOIN SYSADM.VETEPR01 AS PR
+              ON PR.PRCDPR = PU.PUCDPR
             JOIN SYSADM.VETEMA01 AS MA
               ON MA.MACODI = PR.PRCDMA
             LEFT JOIN SYSADM.VETEFU01 AS FU
@@ -48,7 +56,8 @@ public class PrepararConsultaProdutoService {
               ON PR.PRTPPR = TP.TPCODI
             JOIN SYSADM.VETETO01 AS T
               ON T.TOCODI = TP.TPCDTO
-            WHERE T.TODESC IN ('DESCARTAVEL', 'ESTERIL', 'IMPLANTE')
+            WHERE PU.PUCDUS = %d
+                AND T.TODESC IN ('DESCARTAVEL', 'ESTERIL', 'IMPLANTE')
 
             UNION ALL
 
@@ -682,6 +691,36 @@ public class PrepararConsultaProdutoService {
             """;
 
     public ProdutoConsultaDTO montarConsultas() {
-        return new ProdutoConsultaDTO(CONSULTA_UFX, CONSULTA_S00);
+        return new ProdutoConsultaDTO(montarConsultaUfx(), adicionarCustoMedio(CONSULTA_S00, "PR.PRVRCM"));
+    }
+
+    private String montarConsultaUfx() {
+
+        String[] ramosUfx = CONSULTA_UFX.split("UNION ALL");
+        String consultaBasePr01 = ramosUfx[0];
+        List<String> consultas = new ArrayList<>();
+
+        for (String codigoEmpresa : CODIGOS_EMPRESA_UFX_PR01) {
+            consultas.add(montarConsultaEmpresaUfxPr01(consultaBasePr01, codigoEmpresa));
+        }
+
+        for (int i = 1; i < ramosUfx.length; i++) {
+            consultas.add(adicionarCustoMedio(ramosUfx[i], "PR.PRVRCM"));
+        }
+
+        return String.join("\nUNION ALL\n", consultas);
+    }
+
+    private String montarConsultaEmpresaUfxPr01(String consultaBasePr01, String codigoEmpresa) {
+
+        return consultaBasePr01.formatted(codigoEmpresa, Integer.parseInt(codigoEmpresa));
+    }
+
+    private String adicionarCustoMedio(String consulta, String colunaCustoMedio) {
+
+        return consulta.replace(
+                "END AS CriadoEm",
+                "END AS CriadoEm,\n                " + colunaCustoMedio + " AS CustoMedio"
+        );
     }
 }

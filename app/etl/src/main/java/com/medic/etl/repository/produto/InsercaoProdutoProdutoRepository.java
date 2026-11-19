@@ -36,8 +36,9 @@ public class InsercaoProdutoProdutoRepository {
                     anvisa,
                     situacao,
                     criado_por,
-                    criado_em
-                ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    criado_em,
+                    custo_medio
+                ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (viman, cod_empresa, cod_produto) do update set
                     descricao = excluded.descricao,
                     marca = excluded.marca,
@@ -45,7 +46,8 @@ public class InsercaoProdutoProdutoRepository {
                     anvisa = excluded.anvisa,
                     situacao = excluded.situacao,
                     criado_por = excluded.criado_por,
-                    criado_em = excluded.criado_em
+                    criado_em = excluded.criado_em,
+                    custo_medio = excluded.custo_medio
                 """;
 
         jdbcTemplate.batchUpdate(sql, new BatchPreparedStatementSetter() {
@@ -77,6 +79,12 @@ public class InsercaoProdutoProdutoRepository {
                     ps.setNull(10, Types.TIMESTAMP_WITH_TIMEZONE);
                 } else {
                     ps.setObject(10, criadoEm.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+                }
+
+                if (item.getCustoMedio() == null) {
+                    ps.setNull(11, Types.NUMERIC);
+                } else {
+                    ps.setBigDecimal(11, item.getCustoMedio());
                 }
             }
 
