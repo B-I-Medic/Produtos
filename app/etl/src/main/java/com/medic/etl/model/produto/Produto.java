@@ -2,6 +2,7 @@ package com.medic.etl.model.produto;
 
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Data
@@ -17,4 +18,5 @@ public class Produto {
     private String situacao;
     private String criadoPor;
     private Instant criadoEm;
+    private BigDecimal custoMedio;
 }
