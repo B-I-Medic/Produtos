@@ -103,7 +103,7 @@ class ScheduleControllerTest {
 
         return new ScheduleResponseDTO(
                 UUID.randomUUID(),
-                ScheduleJob.ATUALIZAR_ESTOQUE,
+                ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO,
                 "0 0 * * * *",
                 true,
                 Instant.now()

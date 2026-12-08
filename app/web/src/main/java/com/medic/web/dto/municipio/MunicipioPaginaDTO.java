@@ -6,8 +6,6 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-import java.util.UUID;
-
 @EqualsAndHashCode(callSuper = true)
 @Data
 public class MunicipioPaginaDTO extends PaginaRequestDTO {
@@ -15,11 +13,8 @@ public class MunicipioPaginaDTO extends PaginaRequestDTO {
     private String descricao;
     private String estado;
 
-    @Schema(description = "ID do centro de distribuição")
-    private UUID centroDistribuicao;
-
-    @Schema(example = "descricao", allowableValues = {"descricao", "estado", "centroDistribuicao"})
-    @Pattern(regexp = "(?i)^(descricao|estado|centroDistribuicao)$",
+    @Schema(example = "descricao", allowableValues = {"descricao", "estado"})
+    @Pattern(regexp = "(?i)^(descricao|estado)$",
             message = "Campo inválido para ordenação de municípios")
     private String ordenarPor;
 

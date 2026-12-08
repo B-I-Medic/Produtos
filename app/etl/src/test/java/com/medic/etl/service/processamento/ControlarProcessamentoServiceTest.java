@@ -35,11 +35,11 @@ class ControlarProcessamentoServiceTest {
         ArgumentCaptor<Processamento> captor = ArgumentCaptor.forClass(Processamento.class);
         when(repository.save(captor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Processamento result = service.iniciarProcessamento(ProcessamentoEntidade.ESTOQUE, ProcessamentoDisparo.AUTOMATICO);
+        Processamento result = service.iniciarProcessamento(ProcessamentoEntidade.ANVISA, ProcessamentoDisparo.AUTOMATICO);
 
         assertSame(captor.getValue(), result);
         assertEquals(ProcessamentoStatus.INICIADO, result.getStatus());
-        assertEquals(ProcessamentoEntidade.ESTOQUE, result.getEntidade());
+        assertEquals(ProcessamentoEntidade.ANVISA, result.getEntidade());
         assertEquals(ProcessamentoDisparo.AUTOMATICO, result.getTipoDisparo());
         assertNotNull(result.getIniciadoEm());
     }
@@ -48,12 +48,12 @@ class ControlarProcessamentoServiceTest {
     void shouldRegisterAbortedProcessing() {
         ArgumentCaptor<Processamento> captor = ArgumentCaptor.forClass(Processamento.class);
 
-        service.abortarProcessamento(ProcessamentoEntidade.DEMANDA, ProcessamentoDisparo.AUTOMATICO);
+        service.abortarProcessamento(ProcessamentoEntidade.ANVISA, ProcessamentoDisparo.AUTOMATICO);
 
         verify(repository).save(captor.capture());
         Processamento processamento = captor.getValue();
         assertEquals(ProcessamentoStatus.ABORTADO, processamento.getStatus());
-        assertEquals(ProcessamentoEntidade.DEMANDA, processamento.getEntidade());
+        assertEquals(ProcessamentoEntidade.ANVISA, processamento.getEntidade());
         assertEquals(ProcessamentoDisparo.AUTOMATICO, processamento.getTipoDisparo());
         assertNotNull(processamento.getIniciadoEm());
         assertNotNull(processamento.getConcluidoEm());

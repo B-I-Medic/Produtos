@@ -1,13 +1,9 @@
 package com.medic.web;
 
 import com.medic.web.config.mail.MailProperties;
-import com.medic.web.dto.cd.CentroDistribuicaoRequestDTO;
-import com.medic.web.dto.cd.CentroDistribuicaoResponseDTO;
 import com.medic.web.dto.municipio.MunicipioRequestDTO;
-import com.medic.web.mapper.cd.CentroDistribuicaoMapper;
 import com.medic.web.mapper.municipio.MunicipioMapper;
 import com.medic.web.mapper.usuario.UsuarioMapper;
-import com.medic.web.model.cd.CentroDistribuicaoModel;
 import com.medic.web.model.municipio.MunicipioModel;
 import com.medic.web.model.usuario.Role;
 import com.medic.web.model.usuario.UsuarioModel;
@@ -81,30 +77,6 @@ class RemainingWebCoverageTest {
     }
 
     @Test
-    void shouldMapDistributionCenterForCreateUpdateAndResponse() {
-
-        CentroDistribuicaoMapper mapper = new CentroDistribuicaoMapper();
-        UUID userId = UUID.randomUUID();
-        UUID municipioId = UUID.randomUUID();
-
-        CentroDistribuicaoModel created = mapper.toEntity(new CentroDistribuicaoModel(),
-                new CentroDistribuicaoRequestDTO("CD 1", municipioId), userId);
-        assertEquals("CD 1", created.getDescricao());
-        assertEquals(municipioId, created.getMunicipioId());
-        assertEquals(userId, created.getCriadoPor());
-
-        CentroDistribuicaoModel existing = new CentroDistribuicaoModel();
-        existing.setId(UUID.randomUUID());
-        mapper.toEntity(existing, new CentroDistribuicaoRequestDTO("CD 2", municipioId), userId);
-        assertEquals(userId, existing.getAtualizadoPor());
-        assertNotNull(existing.getAtualizadoEm());
-
-        assertNull(mapper.toDTO(existing).municipio());
-        MunicipioModel municipio = new MunicipioModel(municipioId, "Cidade", "123", "SP", null);
-        assertEquals("Cidade", mapper.toDTO(existing, municipio).municipio().descricao());
-    }
-
-    @Test
     void shouldMapMunicipioForCreateAndResponse() {
 
         MunicipioMapper municipioMapper = new MunicipioMapper();
@@ -114,8 +86,6 @@ class RemainingWebCoverageTest {
         assertEquals("Cidade", municipioResponse.descricao());
         assertEquals("123", municipioResponse.codigoIbge());
 
-        var centro = new CentroDistribuicaoResponseDTO(UUID.randomUUID(), "CD Central", null);
-        assertEquals(centro, municipioMapper.toDTO(municipio, centro).centroDistribuicao());
 
     }
 

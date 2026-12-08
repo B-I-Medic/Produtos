@@ -27,7 +27,7 @@ public class EstoqueSegregadoCatalogoModel implements Serializable, UUIDAutoGene
     @Id
     private UUID id;
 
-    @Column("id_empresa")
+    @Column("id_origem")
     private UUID idEmpresa;
 
     @Column("cod_segregado")
@@ -38,9 +38,6 @@ public class EstoqueSegregadoCatalogoModel implements Serializable, UUIDAutoGene
 
     @Column("cod_ibge")
     private String codIBGE;
-
-    @Column("ativo")
-    private boolean ativo;
 
     @Column("atualizado_por")
     private UUID atualizadoPor;

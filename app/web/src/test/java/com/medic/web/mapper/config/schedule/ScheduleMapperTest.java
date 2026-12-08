@@ -31,7 +31,7 @@ class ScheduleMapperTest {
     private static ScheduleModel scheduleModel(Instant execution) {
 
         ScheduleModel model = new ScheduleModel();
-        model.setJob(ScheduleJob.ATUALIZAR_ESTOQUE);
+        model.setJob(ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO);
         model.setCron("0 0 * * * *");
         model.setAtivo(true);
         model.setUltimaExecucao(execution);

@@ -122,7 +122,7 @@ class ManutencaoScheduleServiceTest {
 
         var model = new ScheduleModel();
         model.setId(UUID.randomUUID());
-        model.setJob(ScheduleJob.ATUALIZAR_ESTOQUE);
+        model.setJob(ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO);
         model.setCron("0 0 * * * *");
         model.setAtivo(true);
         model.setAtualizadoPor(UUID.randomUUID());
@@ -134,7 +134,7 @@ class ManutencaoScheduleServiceTest {
 
         return new ScheduleResponseDTO(
                 UUID.randomUUID(),
-                ScheduleJob.ATUALIZAR_ESTOQUE,
+                ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO,
                 "0 0 * * * *",
                 true,
                 Instant.now()

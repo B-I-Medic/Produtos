@@ -30,18 +30,18 @@ class ConsultaConfigScheduleServiceTest {
         var model = new ScheduleModel();
         model.setCron("0 0 * * * *");
 
-        when(repository.findByJobAndAtivoTrue(ScheduleJob.ATUALIZAR_ESTOQUE))
+        when(repository.findByJobAndAtivoTrue(ScheduleJob.EXCLUIR_PROCESSAMENTOS_ANTIGOS))
                 .thenReturn(Optional.of(model));
 
-        assertEquals(Optional.of("0 0 * * * *"), service.getCron(ScheduleJob.ATUALIZAR_ESTOQUE));
+        assertEquals(Optional.of("0 0 * * * *"), service.getCron(ScheduleJob.EXCLUIR_PROCESSAMENTOS_ANTIGOS));
     }
 
     @Test
     void shouldReturnEmptyWhenActiveScheduleDoesNotExist() {
 
-        when(repository.findByJobAndAtivoTrue(ScheduleJob.ATUALIZAR_PRODUTOS))
+        when(repository.findByJobAndAtivoTrue(ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO))
                 .thenReturn(Optional.empty());
 
-        assertTrue(service.getCron(ScheduleJob.ATUALIZAR_PRODUTOS).isEmpty());
+        assertTrue(service.getCron(ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO).isEmpty());
     }
 }

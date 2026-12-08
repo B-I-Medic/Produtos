@@ -24,14 +24,14 @@ class RegistrarExecucaoScheduleServiceTest {
     void shouldRegisterCurrentExecutionInstantForJob() {
 
         var service = new RegistrarExecucaoScheduleService(repository);
-        service.registrarInicio(ScheduleJob.ATUALIZAR_ESTOQUE);
+        service.registrarInicio(ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO);
 
         var jobCaptor = ArgumentCaptor.forClass(ScheduleJob.class);
         var instantCaptor = ArgumentCaptor.forClass(Instant.class);
 
         verify(repository).atualizarUltimaExecucao(jobCaptor.capture(), instantCaptor.capture());
 
-        assertEquals(ScheduleJob.ATUALIZAR_ESTOQUE, jobCaptor.getValue());
+        assertEquals(ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO, jobCaptor.getValue());
         assertNotNull(instantCaptor.getValue());
     }
 }

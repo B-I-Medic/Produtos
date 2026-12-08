@@ -1,10 +1,9 @@
 package com.medic.web.service.config.estoque;
 
 import com.medic.web.dto.config.estoque.segregado.EstoqueSegregadoCatalogoUpdateDTO;
-import com.medic.web.model.config.estoque.EstoqueSegregadoCatalogoModel;
+import com.medic.web.exception.type.NotFoundException;
 import com.medic.web.repository.municipio.MunicipioRepository;
 import com.medic.web.repository.config.estoque.segregado.EstoqueSegregadoRepository;
-import com.medic.web.validator.estoque.ValidadorEmpresaEstoqueService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
@@ -17,14 +16,11 @@ public class ManutencaoEstoqueSegregadoService {
 
     private final MunicipioRepository municipioRepository;
     private final EstoqueSegregadoRepository repository;
-    private final ValidadorEmpresaEstoqueService validadorEmpresaEstoqueService;
 
     public ManutencaoEstoqueSegregadoService(MunicipioRepository municipioRepository,
-                                             EstoqueSegregadoRepository repository,
-                                             ValidadorEmpresaEstoqueService validadorEmpresaEstoqueService) {
+                                             EstoqueSegregadoRepository repository) {
         this.municipioRepository = municipioRepository;
         this.repository = repository;
-        this.validadorEmpresaEstoqueService = validadorEmpresaEstoqueService;
     }
 
     @Transactional
@@ -33,48 +29,12 @@ public class ManutencaoEstoqueSegregadoService {
                              UUID userId) {
 
         return repository.findById(estoqueSegregadoId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Estoque segregado nao encontrado")))
-                .flatMap(registro -> {
-                    if (Boolean.TRUE.equals(dto.ativo())) {
-                        return validadorEmpresaEstoqueService.validarEmpresa(registro.getIdEmpresa())
-                                .then(atualizarRegistro(registro, dto, userId));
-                    }
-                    return atualizarRegistro(registro, dto, userId);
-                })
-                .flatMap(repository::save)
-                .then();
-    }
-
-    private Mono<EstoqueSegregadoCatalogoModel> atualizarRegistro(EstoqueSegregadoCatalogoModel registro,
-                                                                  EstoqueSegregadoCatalogoUpdateDTO dto,
-                                                                  UUID userId) {
-
-        if (dto.ativo() == null) {
-            return Mono.error(new IllegalArgumentException("O estado de ativacao e obrigatorio"));
-        }
-
-        Mono<EstoqueSegregadoCatalogoModel> registroComMunicipio;
-
-        if (dto.ativo() && dto.idMunicipio() != null) {
-            registroComMunicipio = municipioRepository.findById(dto.idMunicipio())
-                    .switchIfEmpty(Mono.error(new IllegalArgumentException("Municipio nao encontrado")))
-                    .map(municipio -> {
-                        registro.setCodIBGE(municipio.getCodIbge());
-                        return registro;
-                    });
-        } else {
-            registroComMunicipio = Mono.just(registro);
-        }
-
-        return registroComMunicipio.flatMap(estoqueSegregado -> {
-            if (dto.ativo() && estoqueSegregado.getCodIBGE() == null) {
-                return Mono.error(new IllegalArgumentException("Informe o municipio para ativar o estoque segregado"));
-            }
-
-            estoqueSegregado.setAtivo(dto.ativo());
-            estoqueSegregado.setAtualizadoPor(userId);
-            estoqueSegregado.setAtualizadoEm(Instant.now());
-            return Mono.just(estoqueSegregado);
-        });
+                .switchIfEmpty(Mono.error(new NotFoundException("local segregado", estoqueSegregadoId.toString(), "id")))
+                .then(municipioRepository.findById(dto.idMunicipio()))
+                .switchIfEmpty(Mono.error(new NotFoundException("município", dto.idMunicipio().toString(), "id")))
+                .flatMap(municipio -> repository.vincularMunicipio(
+                        estoqueSegregadoId, municipio.getCodIbge(), userId, Instant.now()))
+                .flatMap(alterados -> alterados == 1 ? Mono.empty() : Mono.error(
+                        new IllegalArgumentException("Local indisponível para vínculo")));
     }
 }

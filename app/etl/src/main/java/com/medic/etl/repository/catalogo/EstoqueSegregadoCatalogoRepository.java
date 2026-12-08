@@ -2,6 +2,7 @@ package com.medic.etl.repository.catalogo;
 
 import com.medic.etl.dto.catalogo.EstoqueSegregadoCatalogoItemDTO;
 import com.medic.etl.dto.catalogo.EstoqueSegregadoCatalogoDTO;
+import com.medic.etl.dto.catalogo.OrigemEstoqueSegregado;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,9 +21,9 @@ public class EstoqueSegregadoCatalogoRepository {
 
     private static final String UPSERT = """
             INSERT INTO estoque_segregado_catalogo (
-                id, id_empresa, cod_segregado, descricao, ativo
-            ) VALUES (?, ?, ?, ?, false)
-            ON CONFLICT (id_empresa, cod_segregado)
+                id, id_origem, cod_segregado, descricao
+            ) VALUES (?, ?, ?, ?)
+            ON CONFLICT (id_origem, cod_segregado)
             DO UPDATE SET
                 descricao = EXCLUDED.descricao,
                 atualizado_em = now()
@@ -35,23 +36,29 @@ public class EstoqueSegregadoCatalogoRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    public List<OrigemEstoqueSegregado> listarOrigensDoSegregado() {
+        return jdbcTemplate.query("""
+                SELECT id, fonte, codigo_empresa
+                FROM novo_estoque_empresa_origem
+                WHERE fonte IN ('UFX', 'S00')
+                ORDER BY fonte, codigo_empresa
+                """, (rs, rowNum) -> new OrigemEstoqueSegregado(
+                        rs.getObject("id", UUID.class), rs.getString("fonte"), rs.getString("codigo_empresa")));
+    }
+
     public List<EstoqueSegregadoCatalogoDTO> obterEstoqueSegregadoCatalogo() {
 
         String sql = """
                 select
-                    e.codigo_empresa as codEmpresa,
-                    e.viman as viman,
+                    es.codigo_empresa as codEmpresa,
+                    es.fonte as viman,
                     es.cod_ibge as CodIBGE,
                     es.cod_segregado as codSegregado
-                from estoque_segregado_catalogo es
-                join empresa e
-                    on e.id = es.id_empresa
-                where e.possui_estoque_segregado is true
-                    and es.ativo is true
-                    and es.cod_ibge is not null
+                from novo_forecast_catalogo_segregado es
+                where es.cod_ibge is not null
                 order by
-                    e.viman,
-                    e.codigo_empresa,
+                    es.fonte,
+                    es.codigo_empresa,
                     es.cod_ibge,
                     es.cod_segregado
                 """;
@@ -101,13 +108,13 @@ public class EstoqueSegregadoCatalogoRepository {
     private void excluirAusentes(UUID idEmpresa, List<EstoqueSegregadoCatalogoItemDTO> itens) {
 
         if (itens.isEmpty()) {
-            jdbcTemplate.update("DELETE FROM estoque_segregado_catalogo WHERE id_empresa = ?", idEmpresa);
+            jdbcTemplate.update("DELETE FROM estoque_segregado_catalogo WHERE id_origem = ? AND cod_ibge IS NULL", idEmpresa);
             return;
         }
 
         String placeholders = String.join(", ", java.util.Collections.nCopies(itens.size(), "?"));
         String sql = "DELETE FROM estoque_segregado_catalogo " +
-                "WHERE id_empresa = ? AND cod_segregado NOT IN (" + placeholders + ")";
+                "WHERE id_origem = ? AND cod_ibge IS NULL AND cod_segregado NOT IN (" + placeholders + ")";
         List<Object> valoresSql = new ArrayList<>(itens.size() + 1);
         valoresSql.add(idEmpresa);
         itens.stream().map(EstoqueSegregadoCatalogoItemDTO::codSegregado).forEach(valoresSql::add);

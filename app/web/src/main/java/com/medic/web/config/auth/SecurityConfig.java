@@ -72,10 +72,8 @@ public class SecurityConfig implements WebFluxConfigurer {
                                         "/auth/reset-password"
                                 ).permitAll()
                                 .pathMatchers(HttpMethod.GET, "/forecast/v2/municipios-anvisa",
-                                        "/forecast/v2/empresas", "/forecast/v2/produtos",
-                                        "/forecast/v2/produtos/indicadores", "/forecast/v2/cargas")
-                                .access(hasRole("USER", roleHierarchy))
-                                .pathMatchers(HttpMethod.GET,
+                                        "/forecast/v2/empresas", "/forecast/v2/produtos", "/forecast/v2/produtos/indicadores",
+                                        "/forecast/v2/cargas",
                                         "/forecast/v2/realocacoes/origens", "/forecast/v2/realocacoes/relatorios",
                                         "/forecast/v2/realocacoes/relatorios/*")
                                 .access(hasRole("USER", roleHierarchy))
@@ -84,15 +82,12 @@ public class SecurityConfig implements WebFluxConfigurer {
                                 .access(hasRole("USER", roleHierarchy))
                                 .pathMatchers(HttpMethod.DELETE, "/forecast/v2/realocacoes/relatorios/*")
                                 .access(hasRole("USER", roleHierarchy))
+                                .pathMatchers(HttpMethod.GET, "/estoque/segregado/get/paginado", "/estoque/segregado/empresas")
+                                .access(hasRole("USER", roleHierarchy))
+                                .pathMatchers(HttpMethod.PUT, "/estoque/segregado/*/municipio")
+                                .access(hasRole("MASTER", roleHierarchy))
                                 .pathMatchers("/auth/first-acess",
-                                        "/centro-distribuicao/get/paginado",
-                                        "/empresa/get/paginado",
-                                        "/empresa/*/estoque-segregado/get/paginado",
                                         "/municipio/get/paginado",
-                                        "/forecast/get",
-                                        "/forecast/agrupamentos-disponiveis/get",
-                                        "/periodo/get",
-                                        "/taxa/get",
                                         "/schedule/get"
                                 ).access(hasRole("USER", roleHierarchy))
                                 .pathMatchers(HttpMethod.POST, "/anvisa/atualizacoes")
@@ -102,19 +97,6 @@ public class SecurityConfig implements WebFluxConfigurer {
                                         "/anvisa/atualizacoes/*/status",
                                         "/anvisa/configuracao"
                                 ).access(hasRole("USER", roleHierarchy))
-                                .pathMatchers("/centro-distribuicao/save",
-                                        "/centro-distribuicao/update/*",
-                                        "/centro-distribuicao/delete/*",
-                                        "/empresa/save",
-                                        "/empresa/update/*",
-                                        "/empresa/delete/*",
-                                        "/estoque/segregado/save",
-                                        "/estoque/segregado/update",
-                                        "/estoque/segregado/delete",
-                                        "/periodo/definir",
-                                        "/taxa/definir",
-                                        "/relatorio/forecast"
-                                ).access(hasRole("MASTER", roleHierarchy))
                                 .pathMatchers("/usuario/save",
                                         "/usuario/update",
                                         "/usuario/enable",

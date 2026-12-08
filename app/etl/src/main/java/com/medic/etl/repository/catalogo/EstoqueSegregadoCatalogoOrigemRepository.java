@@ -1,7 +1,7 @@
 package com.medic.etl.repository.catalogo;
 
 import com.medic.etl.dto.catalogo.EstoqueSegregadoCatalogoItemDTO;
-import com.medic.etl.model.empresa.EmpresaModel;
+import com.medic.etl.dto.catalogo.OrigemEstoqueSegregado;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -20,18 +20,28 @@ public class EstoqueSegregadoCatalogoOrigemRepository {
         this.s00JdbcTemplate = s00JdbcTemplate;
     }
 
-    public List<EstoqueSegregadoCatalogoItemDTO> consultarUfx(EmpresaModel empresa) {
+    public List<EstoqueSegregadoCatalogoItemDTO> consultarUfx(OrigemEstoqueSegregado empresa) {
 
-        String codigoEmpresa = validarCodigoEmpresa(empresa.getCodigoEmpresa());
+        String codigoEmpresa = validarCodigoEmpresa(empresa.codigoEmpresa());
         String sufixoVetees = codigoEmpresa;
         String sufixoVetenc = sufixoVetencUfx(Integer.parseInt(codigoEmpresa));
 
         return consultar(ufxJdbcTemplate, empresa, sufixoVetees, sufixoVetenc);
     }
 
-    public List<EstoqueSegregadoCatalogoItemDTO> consultarS00(EmpresaModel empresa) {
+    public List<EstoqueSegregadoCatalogoItemDTO> consultarS00(OrigemEstoqueSegregado empresa) {
 
-        String codigoEmpresa = validarCodigoEmpresa(empresa.getCodigoEmpresa());
+        String codigoEmpresa = validarCodigoEmpresa(empresa.codigoEmpresa());
+        if (codigoEmpresa.equals("99")) {
+            return s00JdbcTemplate.query("""
+                    SELECT DISTINCT ESCDNC AS CODIGO
+                    FROM SYSADM.VETEES99
+                    WHERE ESCDNC IS NOT NULL
+                    """, (rs, rowNum) -> {
+                int codigo = rs.getInt("CODIGO");
+                return new EstoqueSegregadoCatalogoItemDTO(empresa.id(), codigo, Integer.toString(codigo));
+            });
+        }
         int codigoNumerico = Integer.parseInt(codigoEmpresa);
         String sufixoVetenc = String.format("%02d", Math.floorMod(codigoNumerico - 1, 20) + 1);
 
@@ -39,7 +49,7 @@ public class EstoqueSegregadoCatalogoOrigemRepository {
     }
 
     private List<EstoqueSegregadoCatalogoItemDTO> consultar(JdbcTemplate jdbcTemplate,
-                                                            EmpresaModel empresa,
+                                                            OrigemEstoqueSegregado empresa,
                                                             String sufixoVetees,
                                                             String sufixoVetenc) {
 
@@ -48,16 +58,18 @@ public class EstoqueSegregadoCatalogoOrigemRepository {
                     ES.ESCDNC AS CODIGO,
                     NC.NCDESC AS DESCRICAO
                 FROM SYSADM.VETEES%s ES
-                JOIN SYSADM.VETENC%s NC
+                LEFT JOIN SYSADM.VETENC%s NC
                     ON ES.ESCDNC = NC.NCCODI
+                WHERE ES.ESCDNC IS NOT NULL
                 GROUP BY ES.ESCDNC, NC.NCDESC
                 """.formatted(sufixoVetees, sufixoVetenc);
 
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new EstoqueSegregadoCatalogoItemDTO(
-                empresa.getId(),
-                rs.getInt("CODIGO"),
-                rs.getString("DESCRICAO").trim()
-        ));
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            int codigo = rs.getInt("CODIGO");
+            String descricao = rs.getString("DESCRICAO");
+            return new EstoqueSegregadoCatalogoItemDTO(empresa.id(), codigo,
+                    descricao == null || descricao.isBlank() ? Integer.toString(codigo) : descricao.trim());
+        });
     }
 
     private String validarCodigoEmpresa(String codigoEmpresa) {

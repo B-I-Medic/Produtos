@@ -30,7 +30,7 @@ class ConsultaEstoqueSegregadoServiceTest {
         var filtro = new EstoqueSegregadoPaginaDTO();
         filtro.setNumeroPagina("3");
         filtro.setTamanhoPagina("5");
-        var response = new EstoqueSegregadoResponseDTO(null, 1, "Item", true, null, null);
+        var response = new EstoqueSegregadoResponseDTO(null, 1, "Item", true, null, null, false, EstoqueSegregadoResponseDTO.Situacao.SEM_MUNICIPIO);
         when(repository.findPageByEmpresaAndFilter(empresaId, filtro, 5, 10)).thenReturn(Flux.just(response));
         when(repository.countByEmpresaAndFilter(empresaId, filtro)).thenReturn(Mono.just(11L));
 

@@ -52,11 +52,11 @@ class DynamicSchedulingConfigTest {
     @Test
     void shouldRegisterTasksAndUseCronOrRecheckFallback() {
 
-        when(jobAtivo.getJob()).thenReturn(ScheduleJob.ATUALIZAR_ESTOQUE);
-        when(jobInativo.getJob()).thenReturn(ScheduleJob.ATUALIZAR_DEMANDA);
-        when(consultaConfigScheduleService.getCron(ScheduleJob.ATUALIZAR_ESTOQUE))
+        when(jobAtivo.getJob()).thenReturn(ScheduleJob.EXCLUIR_PROCESSAMENTOS_ANTIGOS);
+        when(jobInativo.getJob()).thenReturn(ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO);
+        when(consultaConfigScheduleService.getCron(ScheduleJob.EXCLUIR_PROCESSAMENTOS_ANTIGOS))
                 .thenReturn(Optional.of("0 0 * * * *"));
-        when(consultaConfigScheduleService.getCron(ScheduleJob.ATUALIZAR_DEMANDA))
+        when(consultaConfigScheduleService.getCron(ScheduleJob.SINCRONIZAR_ESTOQUE_SEGREGADO))
                 .thenReturn(Optional.empty());
 
         new DynamicSchedulingConfig(consultaConfigScheduleService, List.of(jobAtivo, jobInativo))

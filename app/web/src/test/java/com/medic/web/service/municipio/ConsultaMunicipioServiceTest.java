@@ -12,7 +12,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
@@ -33,8 +32,6 @@ class ConsultaMunicipioServiceTest {
         var filter = new MunicipioPaginaDTO();
         filter.setNumeroPagina("2");
         filter.setTamanhoPagina("10");
-        UUID cdId = UUID.randomUUID();
-        filter.setCentroDistribuicao(cdId);
         var response = TestDataFactory.municipioResponseDTO();
         when(municipioRepository.findPageByFilter(filter, 10, 10)).thenReturn(Flux.just(response));
         when(municipioRepository.countByFilter(filter)).thenReturn(Mono.just(11L));
