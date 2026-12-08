@@ -95,9 +95,10 @@ public class AnvisaRepositoryCustomImpl implements AnvisaRepositoryCustom {
     public Flux<EmpresaConsulta> findEmpresas() {
 
         return databaseClient.sql("""
-                        select e.descricao, e.viman, e.codigo_empresa
-                        from empresa e
-                        order by e.viman, e.descricao, e.codigo_empresa
+                        select e.descricao, o.fonte as viman, o.codigo_empresa
+                        from novo_estoque_empresa_origem o
+                        join novo_estoque_empresa e on e.cnpj = o.cnpj_titular
+                        order by o.fonte, e.descricao, o.codigo_empresa
                         """)
                 .map((row, metadata) -> new EmpresaConsulta(
                 row.get("descricao", String.class),
@@ -111,10 +112,10 @@ public class AnvisaRepositoryCustomImpl implements AnvisaRepositoryCustom {
     public Flux<AnvisaProdutoLocalConsulta> findProdutosLocais(String codAnvisa) {
 
         return databaseClient.sql("""
-                        select viman, cod_empresa, cod_produto, descricao
-                        from produto
-                        where anvisa = :codAnvisa
-                        order by viman, cod_empresa, cod_produto, descricao
+                        select fonte as viman, codigo_empresa as cod_empresa, codigo_produto as cod_produto, descricao
+                        from novo_estoque_produto
+                        where ativo and btrim(anvisa) = :codAnvisa
+                        order by fonte, codigo_empresa, codigo_produto, descricao
                         """)
                 .bind("codAnvisa", codAnvisa)
                 .map((row, metadata) -> new AnvisaProdutoLocalConsulta(
