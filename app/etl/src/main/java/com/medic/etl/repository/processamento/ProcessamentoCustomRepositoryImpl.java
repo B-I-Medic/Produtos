@@ -13,29 +13,14 @@ public class ProcessamentoCustomRepositoryImpl implements ProcessamentoCustomRep
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void excluirProcessamentosAntigos() {
 
-        jdbcTemplate.execute("""
-                delete from processamento p
-                where p.concluido_em < (
-                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date
-                    - INTERVAL '1 day'
-                    + TIME '07:00:00'
-                    ) AT TIME ZONE 'America/Sao_Paulo'
-                    and not exists (
-                        select 1
-                        from anvisa_carga ac
-                        where ac.processamento_id = p.id
-                          and ac.ativa = true
-                    )
-                    and p.id not in (
-                        select latest.id
-                        from (
-                            select distinct on (entidade) id
-                            from processamento
-                            order by entidade, concluido_em desc nulls last, iniciado_em desc
-                        ) latest
-                    )
+        jdbcTemplate.execute("SELECT limpar_historico_cargas()");
+        jdbcTemplate.update("""
+                DELETE FROM schedule_solicitacao s
+                WHERE s.status IN ('CONCLUIDA','FALHOU') AND s.concluido_em < now()-interval '3 days'
+                    AND NOT EXISTS (SELECT 1 FROM processamento p WHERE p.solicitacao_id=s.id)
                 """);
     }
 }

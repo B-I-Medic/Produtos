@@ -5,5 +5,6 @@ public enum ProcessamentoStatus {
     INICIADO,
     CONCLUIDO,
     FALHOU,
+    INTERROMPIDO,
     ABORTADO
 }

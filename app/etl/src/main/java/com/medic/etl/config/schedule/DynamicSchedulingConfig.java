@@ -27,6 +27,12 @@ public class DynamicSchedulingConfig implements SchedulingConfigurer {
     private final ConsultaConfigScheduleService consultaConfigScheduleService;
     private final List<Job> jobs;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.medic.etl.service.forecast.AgendamentoForecastV2 forecast;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ExecucaoRotinaService execucao;
+
     public DynamicSchedulingConfig(ConsultaConfigScheduleService consultaConfigScheduleService,
                                    List<Job> jobs) {
         this.consultaConfigScheduleService = consultaConfigScheduleService;
@@ -36,7 +42,8 @@ public class DynamicSchedulingConfig implements SchedulingConfigurer {
     @Override
     public void configureTasks(@NonNull ScheduledTaskRegistrar taskRegistrar) {
 
-        jobs.forEach(
+        if (execucao != null) return;
+        todasRotinas().forEach(
                 job -> taskRegistrar.addTriggerTask(
                         () -> executarSeAtivo(job),
                         triggerContext -> calcularProximaExecucao(job, triggerContext)
@@ -44,9 +51,18 @@ public class DynamicSchedulingConfig implements SchedulingConfigurer {
         );
     }
 
+    public List<Job> todasRotinas() {
+        var todas = new java.util.ArrayList<>(jobs);
+        if (forecast != null) todas.addAll(forecast.jobs());
+        return todas;
+    }
+
     private void executarSeAtivo(Job job) {
         consultaConfigScheduleService.getCron(job.getJob())
-                .ifPresent(cron -> job.run());
+                .ifPresent(cron -> {
+                    if (execucao == null) job.run();
+                    else execucao.agendar(job);
+                });
     }
 
     private Instant calcularProximaExecucao(Job job, TriggerContext triggerContext) {

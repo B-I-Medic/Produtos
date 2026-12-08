@@ -34,4 +34,13 @@ public class Processamento {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProcessamentoDisparo tipoDisparo;
+
+    private String rotina = "ANVISA";
+    private String fonte;
+    private String categoria;
+    private UUID solicitadoPor;
+    private UUID executorId;
+    private Instant atividadeEm;
+    private String mensagemErro;
+
 }
