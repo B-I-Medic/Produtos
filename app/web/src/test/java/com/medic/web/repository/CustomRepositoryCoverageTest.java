@@ -3,10 +3,7 @@ package com.medic.web.repository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medic.web.dto.municipio.MunicipioPaginaDTO;
 import com.medic.web.model.empresa.Viman;
-import com.medic.web.repository.cd.CentroDistribuicaoRepositoryCustomImpl;
-import com.medic.web.repository.municipio.MunicipioRepositoryCustomImpl;
 import com.medic.web.repository.config.estoque.segregado.EstoqueSegregadoRepositoryCustomImpl;
-import com.medic.web.repository.empresa.EmpresaRepositoryCustomImpl;
 import com.medic.web.support.TestDataFactory;
 import io.r2dbc.spi.Row;
 import io.r2dbc.spi.RowMetadata;
@@ -45,103 +42,6 @@ class CustomRepositoryCoverageTest {
     private Row row;
 
     @Test
-    void shouldMapMunicipioRowsAndSupportNullFilters() {
-
-        UUID municipioId = UUID.randomUUID();
-        UUID centroDistribuicaoId = UUID.randomUUID();
-        prepareQuery();
-        stubRowValues();
-        when(row.get("id", UUID.class)).thenReturn(municipioId);
-        when(row.get("descricao", String.class)).thenReturn("Cidade");
-        when(row.get("cod_ibge", String.class)).thenReturn("1234567");
-        when(row.get("estado", String.class)).thenReturn("SP");
-        when(row.get("cd_id", UUID.class)).thenReturn(centroDistribuicaoId);
-        when(row.get("cd_descricao", String.class)).thenReturn("CD Central");
-        stubMappedRows();
-
-        var filter = new MunicipioPaginaDTO();
-        filter.setDescricao(" Cidade ");
-        filter.setCentroDistribuicao(centroDistribuicaoId);
-        StepVerifier.create(new MunicipioRepositoryCustomImpl(databaseClient)
-                        .findPageByFilter(filter, 10, 0))
-                .expectNextMatches(response -> response.id().equals(municipioId)
-                        && response.descricao().equals("Cidade")
-                        && response.codigoIbge().equals("1234567")
-                        && response.estado().equals("SP")
-                        && response.centroDistribuicao().id().equals(centroDistribuicaoId)
-                        && response.centroDistribuicao().descricao().equals("CD Central")
-                        && response.centroDistribuicao().municipio() == null)
-                .verifyComplete();
-
-        var sql = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(databaseClient).sql(sql.capture());
-        assertTrue(sql.getValue().contains("LEFT JOIN centro_distribuicao cd"));
-        verify(executeSpec).bind("descricao", "%Cidade%");
-        verify(executeSpec).bind("centroDistribuicao", centroDistribuicaoId);
-        assertTrue(sql.getValue().contains("cd.id = :centroDistribuicao"));
-
-        prepareQuery();
-        stubRowValues();
-        when(row.get("cd_id", UUID.class)).thenReturn(null);
-        stubMappedRows();
-        StepVerifier.create(new MunicipioRepositoryCustomImpl(databaseClient).findPageByFilter(null, 10, 0))
-                .expectNextMatches(response -> response.centroDistribuicao() == null)
-                .verifyComplete();
-    }
-
-    @Test
-    void shouldMapCentroDistribuicaoRowsWithMunicipioUsingSingleJoinQuery() {
-
-        UUID centroDistribuicaoId = UUID.randomUUID();
-        UUID municipioId = UUID.randomUUID();
-        prepareQuery();
-        stubRowValues();
-        when(row.get("cd_id", UUID.class)).thenReturn(centroDistribuicaoId);
-        when(row.get("cd_descricao", String.class)).thenReturn("CD Central");
-        when(row.get("municipio_id", UUID.class)).thenReturn(municipioId);
-        when(row.get("municipio_descricao", String.class)).thenReturn("Cidade");
-        when(row.get("municipio_cod_ibge", String.class)).thenReturn("1234567");
-        when(row.get("municipio_estado", String.class)).thenReturn("SP");
-        stubMappedRows();
-
-        StepVerifier.create(new CentroDistribuicaoRepositoryCustomImpl(databaseClient).findPageByFilter(null, 10, 0))
-                .expectNextMatches(response -> response.id().equals(centroDistribuicaoId)
-                        && response.descricao().equals("CD Central")
-                        && response.municipio() != null
-                        && response.municipio().id().equals(municipioId)
-                        && response.municipio().descricao().equals("Cidade")
-                        && response.municipio().codigoIbge().equals("1234567")
-                        && response.municipio().estado().equals("SP")
-                        && response.municipio().centroDistribuicao() == null)
-                .verifyComplete();
-
-        var sql = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(databaseClient).sql(sql.capture());
-        assertTrue(sql.getValue().contains("LEFT JOIN municipio m"));
-        assertTrue(sql.getValue().contains("ON m.id = cd.municipio_id"));
-    }
-
-    @Test
-    void shouldMapCentroDistribuicaoWithoutMunicipio() {
-
-        UUID centroDistribuicaoId = UUID.randomUUID();
-        prepareQuery();
-        stubRowValues();
-        when(row.get("cd_id", UUID.class)).thenReturn(centroDistribuicaoId);
-        when(row.get("cd_descricao", String.class)).thenReturn("CD sem município");
-        when(row.get("municipio_id", UUID.class)).thenReturn(null);
-        stubMappedRows();
-
-        StepVerifier.create(new CentroDistribuicaoRepositoryCustomImpl(databaseClient).findPageByFilter(null, 10, 0))
-                .expectNextMatches(response -> response.id().equals(centroDistribuicaoId)
-                        && response.descricao().equals("CD sem município")
-                        && response.municipio() == null)
-                .verifyComplete();
-
-        verify(databaseClient).sql(anyString());
-    }
-
-    @Test
     void shouldFilterSegregatedStockByCompanyId() {
 
         UUID idEmpresa = UUID.randomUUID();
@@ -170,36 +70,6 @@ class CustomRepositoryCoverageTest {
         assertFalse(json.get("empresa").has("municipio"));
         assertFalse(json.get("municipio").has("centroDistribuicao"));
     }
-
-    @Test
-    void shouldQueryWhetherCompanyHasSegregatedStock() {
-        UUID idEmpresa = UUID.randomUUID();
-        prepareQuery();
-        when(executeSpec.bind("idEmpresa", idEmpresa)).thenReturn(executeSpec);
-
-        RowsFetchSpec<Boolean> rows = mock(RowsFetchSpec.class);
-        doAnswer(invocation -> {
-                    @SuppressWarnings("unchecked")
-                    BiFunction<Row, RowMetadata, Boolean> mapper = invocation.getArgument(0);
-                    when(row.get(0, Boolean.class)).thenReturn(true);
-                    Boolean mapped = mapper.apply(row, null);
-                    lenient().when(rows.one()).thenReturn(Mono.just(mapped));
-                    return rows;
-                })
-                .when(executeSpec)
-                .map(org.mockito.ArgumentMatchers.<BiFunction<Row, RowMetadata, Boolean>>any());
-
-        StepVerifier.create(new EmpresaRepositoryCustomImpl(databaseClient)
-                        .existsByIdEmpresaAndPossuiEstoqueSegregadoIsTrue(idEmpresa))
-                .expectNext(true)
-                .verifyComplete();
-
-        var sql = org.mockito.ArgumentCaptor.forClass(String.class);
-        org.mockito.Mockito.verify(databaseClient).sql(sql.capture());
-        org.mockito.Mockito.verify(executeSpec).bind("idEmpresa", idEmpresa);
-        assertTrue(sql.getValue().contains("possui_estoque_segregado = true"));
-    }
-
 
     private void prepareQuery() {
 

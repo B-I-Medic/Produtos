@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
 class MunicipioRepositoryCustomImplTest {
 
     @Test
-    void shouldFilterByDistributionCenterIdAndSortByItsDescription() {
+    void shouldFilterByDescriptionAndStateAndSortByState() {
         var client = mock(DatabaseClient.class);
         var query = mock(DatabaseClient.GenericExecuteSpec.class);
         var row = mock(Row.class);
@@ -33,15 +33,12 @@ class MunicipioRepositoryCustomImplTest {
         @SuppressWarnings("unchecked")
         RowsFetchSpec<MunicipioResponseDTO> rows = mock(RowsFetchSpec.class);
         UUID municipioId = UUID.randomUUID();
-        UUID cdId = UUID.randomUUID();
         when(client.sql(anyString())).thenReturn(query);
         when(query.bind(anyString(), any())).thenReturn(query);
         when(row.get("id", UUID.class)).thenReturn(municipioId);
         when(row.get("descricao", String.class)).thenReturn("Cidade A");
         when(row.get("cod_ibge", String.class)).thenReturn("123");
         when(row.get("estado", String.class)).thenReturn("SP");
-        when(row.get("cd_id", UUID.class)).thenReturn(cdId);
-        when(row.get("cd_descricao", String.class)).thenReturn("CD Central");
         when(query.map(org.mockito.ArgumentMatchers.<BiFunction<Row, RowMetadata, MunicipioResponseDTO>>any()))
                 .thenAnswer(invocation -> {
                     var mapper = invocation.<BiFunction<Row, RowMetadata, MunicipioResponseDTO>>getArgument(0);
@@ -52,25 +49,21 @@ class MunicipioRepositoryCustomImplTest {
         var filtro = new MunicipioPaginaDTO();
         filtro.setDescricao("Cidade");
         filtro.setEstado("SP");
-        filtro.setCentroDistribuicao(cdId);
-        filtro.setOrdenarPor("centroDistribuicao");
+        filtro.setOrdenarPor("estado");
         filtro.setDirecaoOrdenacao("DESC");
 
         StepVerifier.create(new MunicipioRepositoryCustomImpl(client).findPageByFilter(filtro, 10, 20))
                 .expectNextMatches(municipio -> municipio.id().equals(municipioId)
-                        && municipio.centroDistribuicao().id().equals(cdId)
-                        && municipio.centroDistribuicao().descricao().equals("CD Central"))
+                        && municipio.codigoIbge().equals("123") && municipio.estado().equals("SP"))
                 .verifyComplete();
         var sql = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(client).sql(sql.capture());
         assertTrue(sql.getValue().contains("m.descricao ILIKE :descricao"));
         assertTrue(sql.getValue().contains("m.estado ILIKE :estado"));
-        assertTrue(sql.getValue().contains("cd.id = :centroDistribuicao"));
-        assertTrue(sql.getValue().contains("ORDER BY LOWER(cd.descricao) DESC, m.id ASC"));
+        assertTrue(sql.getValue().contains("ORDER BY LOWER(m.estado) DESC, m.id ASC"));
         assertTrue(sql.getValue().contains("LIMIT :limite OFFSET :deslocamento"));
         verify(query).bind("descricao", "%Cidade%");
         verify(query).bind("estado", "%SP%");
-        verify(query).bind("centroDistribuicao", cdId);
     }
 
     @Test
@@ -80,7 +73,6 @@ class MunicipioRepositoryCustomImplTest {
         var row = mock(Row.class);
         @SuppressWarnings("unchecked")
         RowsFetchSpec<Long> rows = mock(RowsFetchSpec.class);
-        UUID cdId = UUID.randomUUID();
         when(client.sql(anyString())).thenReturn(query);
         when(query.bind(anyString(), any())).thenReturn(query);
         when(row.get("total", Long.class)).thenReturn(9L);
@@ -91,14 +83,15 @@ class MunicipioRepositoryCustomImplTest {
                     return rows;
                 });
         var filtro = new MunicipioPaginaDTO();
-        filtro.setCentroDistribuicao(cdId);
+
+        filtro.setEstado("SP");
 
         StepVerifier.create(new MunicipioRepositoryCustomImpl(client).countByFilter(filtro))
                 .expectNext(9L).verifyComplete();
         var sql = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(client).sql(sql.capture());
-        assertTrue(sql.getValue().contains("cd.id = :centroDistribuicao"));
-        verify(query).bind("centroDistribuicao", cdId);
+        assertTrue(sql.getValue().contains("m.estado ILIKE :estado"));
+        verify(query).bind("estado", "%SP%");
     }
 
     @Test
@@ -108,7 +101,7 @@ class MunicipioRepositoryCustomImplTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new MunicipioRepositoryCustomImpl(mock(DatabaseClient.class)).findPageByFilter(filtro, 10, 0));
 
-        filtro.setOrdenarPor("centroDistribuicao DESC; DROP TABLE municipio");
+        filtro.setOrdenarPor("estado DESC; DROP TABLE municipio");
         assertThrows(IllegalArgumentException.class,
                 () -> new MunicipioRepositoryCustomImpl(mock(DatabaseClient.class)).findPageByFilter(filtro, 10, 0));
     }

@@ -6,8 +6,7 @@ import java.util.UUID;
 
 public record EstoqueSegregadoCatalogoUpdateDTO(
 
-        @NotNull(message = "O estado de ativacao e obrigatorio")
-        Boolean ativo,
+        @NotNull(message = "O município é obrigatório")
 
         UUID idMunicipio
 ) {

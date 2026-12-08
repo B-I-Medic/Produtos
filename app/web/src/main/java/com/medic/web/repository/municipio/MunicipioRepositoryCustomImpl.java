@@ -1,6 +1,5 @@
 package com.medic.web.repository.municipio;
 
-import com.medic.web.dto.cd.CentroDistribuicaoResponseDTO;
 import com.medic.web.dto.municipio.MunicipioPaginaDTO;
 import com.medic.web.dto.municipio.MunicipioResponseDTO;
 import io.r2dbc.spi.Row;
@@ -22,25 +21,20 @@ public class MunicipioRepositoryCustomImpl implements MunicipioRepositoryCustom 
 
     private static final String FROM_SQL = """
             FROM municipio m
-            LEFT JOIN centro_distribuicao cd ON cd.id = m.id_centro_distribuicao
             """;
 
     private static final String FIND_PAGE_SQL = """
             SELECT m.id AS id,
                    m.descricao AS descricao,
                    m.cod_ibge AS cod_ibge,
-                   m.estado AS estado,
-                   m.id_centro_distribuicao AS id_centro_distribuicao,
-                   cd.id AS cd_id,
-                   cd.descricao AS cd_descricao
+                   m.estado AS estado
             """ + FROM_SQL;
 
     private static final String COUNT_SQL = "SELECT COUNT(*) AS total " + FROM_SQL;
 
     private static final Map<String, String> ORDER_BY_COLUMNS = Map.of(
             "descricao", "LOWER(m.descricao)",
-            "estado", "LOWER(m.estado)",
-            "centrodistribuicao", "LOWER(cd.descricao)"
+            "estado", "LOWER(m.estado)"
     );
 
     private final DatabaseClient databaseClient;
@@ -52,7 +46,7 @@ public class MunicipioRepositoryCustomImpl implements MunicipioRepositoryCustom 
     @Override
     public Flux<MunicipioResponseDTO> findPageByFilter(MunicipioPaginaDTO filtro, long limite, long deslocamento) {
 
-        String sql = FIND_PAGE_SQL + where(filtro) + " ORDER BY " + orderBy(filtro)
+        String sql = FIND_PAGE_SQL + where(filtro) + orderBy(filtro)
                 + " LIMIT :limite OFFSET :deslocamento";
 
         var query = bindFilters(databaseClient.sql(sql), filtro)
@@ -72,17 +66,11 @@ public class MunicipioRepositoryCustomImpl implements MunicipioRepositoryCustom 
 
     private MunicipioResponseDTO mapMunicipio(Row row) {
 
-        UUID centroDistribuicaoId = row.get("cd_id", UUID.class);
-        CentroDistribuicaoResponseDTO centroDistribuicao = centroDistribuicaoId == null
-                ? null
-                : new CentroDistribuicaoResponseDTO(centroDistribuicaoId, row.get("cd_descricao", String.class));
-
         return new MunicipioResponseDTO(
                 row.get("id", UUID.class),
                 row.get("descricao", String.class),
                 row.get("cod_ibge", String.class),
-                row.get("estado", String.class),
-                centroDistribuicao
+                row.get("estado", String.class)
         );
     }
 
@@ -93,7 +81,6 @@ public class MunicipioRepositoryCustomImpl implements MunicipioRepositoryCustom 
 
         if (StringUtils.hasText(filtro.getDescricao())) query = query.bind("descricao", like(filtro.getDescricao()));
         if (StringUtils.hasText(filtro.getEstado())) query = query.bind("estado", like(filtro.getEstado()));
-        if (filtro.getCentroDistribuicao() != null) query = query.bind("centroDistribuicao", filtro.getCentroDistribuicao());
 
         return query;
     }
@@ -106,7 +93,6 @@ public class MunicipioRepositoryCustomImpl implements MunicipioRepositoryCustom 
 
         if (StringUtils.hasText(filtro.getDescricao())) conditions.add("m.descricao ILIKE :descricao");
         if (StringUtils.hasText(filtro.getEstado())) conditions.add("m.estado ILIKE :estado");
-        if (filtro.getCentroDistribuicao() != null) conditions.add("cd.id = :centroDistribuicao");
 
         return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
     }
@@ -117,22 +103,24 @@ public class MunicipioRepositoryCustomImpl implements MunicipioRepositoryCustom 
 
     private String orderBy(MunicipioPaginaDTO filtro) {
 
-        String field = filtro == null || filtro.getOrdenarPor() == null
-                ? "descricao"
-                : filtro.getOrdenarPor().toLowerCase(Locale.ROOT);
+        if (filtro == null || (filtro.getOrdenarPor() == null && filtro.getDirecaoOrdenacao() == null)) {
+            return "";
+        }
+        if (filtro.getOrdenarPor() == null || filtro.getDirecaoOrdenacao() == null) {
+            throw new IllegalArgumentException("Informe a coluna e a direção da ordenação");
+        }
+        String field = filtro.getOrdenarPor().toLowerCase(Locale.ROOT);
 
         String column = ORDER_BY_COLUMNS.get(field);
 
         if (column == null) throw new IllegalArgumentException("Campo inválido para ordenação de municípios");
 
-        String direction = filtro == null || filtro.getDirecaoOrdenacao() == null
-                ? "ASC"
-                : filtro.getDirecaoOrdenacao().toUpperCase(Locale.ROOT);
+        String direction = filtro.getDirecaoOrdenacao().toUpperCase(Locale.ROOT);
 
         if (!"ASC".equals(direction) && !"DESC".equals(direction)) {
             throw new IllegalArgumentException("A direção da ordenação deve ser ASC ou DESC");
         }
 
-        return column + " " + direction + ", m.id ASC";
+        return " ORDER BY " + column + " " + direction + ", m.id ASC";
     }
 }

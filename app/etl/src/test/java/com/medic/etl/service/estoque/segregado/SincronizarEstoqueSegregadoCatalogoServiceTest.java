@@ -1,8 +1,7 @@
 package com.medic.etl.service.estoque.segregado;
 
 import com.medic.etl.dto.catalogo.EstoqueSegregadoCatalogoItemDTO;
-import com.medic.etl.model.empresa.EmpresaModel;
-import com.medic.etl.repository.empresa.EmpresaRepository;
+import com.medic.etl.dto.catalogo.OrigemEstoqueSegregado;
 import com.medic.etl.repository.catalogo.EstoqueSegregadoCatalogoOrigemRepository;
 import com.medic.etl.repository.catalogo.EstoqueSegregadoCatalogoRepository;
 import org.junit.jupiter.api.Test;
@@ -20,30 +19,29 @@ import static org.mockito.Mockito.when;
 
 class SincronizarEstoqueSegregadoCatalogoServiceTest {
 
-    private final EmpresaRepository empresas = mock(EmpresaRepository.class);
     private final EstoqueSegregadoCatalogoOrigemRepository origem = mock(EstoqueSegregadoCatalogoOrigemRepository.class);
     private final EstoqueSegregadoCatalogoRepository catalogo = mock(EstoqueSegregadoCatalogoRepository.class);
     private final SincronizarEstoqueSegregadoCatalogoService service =
-            new SincronizarEstoqueSegregadoCatalogoService(empresas, origem, catalogo);
+            new SincronizarEstoqueSegregadoCatalogoService(origem, catalogo);
 
     @Test
     void shouldCollectUfxAndS00ItemsAndReconcileOneSnapshot() {
-        EmpresaModel ufx = empresa(" uFx ");
-        EmpresaModel s00 = empresa("s00");
-        var itemUfx = new EstoqueSegregadoCatalogoItemDTO(ufx.getId(), 10, "UFX item");
-        var itemS00 = new EstoqueSegregadoCatalogoItemDTO(s00.getId(), 20, "S00 item");
-        when(empresas.findAllByPossuiEstoqueSegregadoIsTrue()).thenReturn(List.of(ufx, s00));
+        OrigemEstoqueSegregado ufx = empresa(" uFx ");
+        OrigemEstoqueSegregado s00 = empresa("s00");
+        var itemUfx = new EstoqueSegregadoCatalogoItemDTO(ufx.id(), 10, "UFX item");
+        var itemS00 = new EstoqueSegregadoCatalogoItemDTO(s00.id(), 20, "S00 item");
+        when(catalogo.listarOrigensDoSegregado()).thenReturn(List.of(ufx, s00));
         when(origem.consultarUfx(ufx)).thenReturn(List.of(itemUfx));
         when(origem.consultarS00(s00)).thenReturn(List.of(itemS00));
 
         service.sincronizar();
 
-        verify(catalogo).reconciliar(Map.of(ufx.getId(), List.of(itemUfx), s00.getId(), List.of(itemS00)));
+        verify(catalogo).reconciliar(Map.of(ufx.id(), List.of(itemUfx), s00.id(), List.of(itemS00)));
     }
 
     @Test
     void shouldReconcileAnEmptySnapshotWhenThereAreNoEligibleCompanies() {
-        when(empresas.findAllByPossuiEstoqueSegregadoIsTrue()).thenReturn(List.of());
+        when(catalogo.listarOrigensDoSegregado()).thenReturn(List.of());
 
         service.sincronizar();
 
@@ -52,8 +50,8 @@ class SincronizarEstoqueSegregadoCatalogoServiceTest {
 
     @Test
     void shouldRejectCompaniesWithoutSupportedSourceAndSkipReconciliation() {
-        EmpresaModel empresa = empresa(null);
-        when(empresas.findAllByPossuiEstoqueSegregadoIsTrue()).thenReturn(List.of(empresa));
+        OrigemEstoqueSegregado empresa = empresa(null);
+        when(catalogo.listarOrigensDoSegregado()).thenReturn(List.of(empresa));
 
         assertEquals("Viman sem consulta de estoque segregado: null",
                 assertThrows(IllegalStateException.class, service::sincronizar).getMessage());
@@ -61,10 +59,7 @@ class SincronizarEstoqueSegregadoCatalogoServiceTest {
         verify(catalogo, never()).reconciliar(org.mockito.ArgumentMatchers.anyMap());
     }
 
-    private EmpresaModel empresa(String viman) {
-        EmpresaModel empresa = new EmpresaModel();
-        empresa.setId(UUID.randomUUID());
-        empresa.setViman(viman);
-        return empresa;
+    private OrigemEstoqueSegregado empresa(String viman) {
+        return new OrigemEstoqueSegregado(UUID.randomUUID(), viman, "01");
     }
 }

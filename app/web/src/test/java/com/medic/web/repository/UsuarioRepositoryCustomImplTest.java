@@ -115,7 +115,7 @@ class UsuarioRepositoryCustomImplTest {
     }
 
     @Test
-    void shouldUseStableDefaultOrderingWhenSortFieldIsOmitted() {
+    void shouldOmitOrderingWhenSortFieldIsOmitted() {
 
         when(databaseClient.sql(anyString())).thenReturn(executeSpec);
         when(executeSpec.bind(anyString(), any())).thenReturn(executeSpec);
@@ -127,7 +127,7 @@ class UsuarioRepositoryCustomImplTest {
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         verify(databaseClient).sql(sql.capture());
-        assertTrue(sql.getValue().contains("ORDER BY u.id ASC"));
+        assertTrue(!sql.getValue().contains("ORDER BY"));
         assertTrue(sql.getValue().contains("LIMIT :limite OFFSET :deslocamento"));
     }
 

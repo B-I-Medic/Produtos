@@ -1,6 +1,5 @@
 package com.medic.web.mapper.municipio;
 
-import com.medic.web.dto.cd.CentroDistribuicaoResponseDTO;
 import com.medic.web.dto.municipio.MunicipioRequestDTO;
 import com.medic.web.dto.municipio.MunicipioResponseDTO;
 import com.medic.web.model.municipio.MunicipioModel;
@@ -25,18 +24,6 @@ public class MunicipioMapper {
                 entity.getDescricao(),
                 entity.getCodIbge(),
                 entity.getEstado()
-        );
-    }
-
-    public MunicipioResponseDTO toDTO(MunicipioModel entity,
-                                      CentroDistribuicaoResponseDTO centroDistribuicao) {
-
-        return new MunicipioResponseDTO(
-                entity.getId(),
-                entity.getDescricao(),
-                entity.getCodIbge(),
-                entity.getEstado(),
-                centroDistribuicao
         );
     }
 }

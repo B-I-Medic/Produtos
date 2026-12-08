@@ -56,6 +56,16 @@ public class JwtService {
                 .getExpiresAtAsInstant();
     }
 
+    public String assinarPosicaoRealocacao(String autor, String posicao) {
+        return JWT.create().withIssuer("produto-realocacao").withSubject(autor)
+                .withClaim("posicao", posicao).sign(algorithm);
+    }
+
+    public String lerPosicaoRealocacao(String autor, String token) {
+        return JWT.require(algorithm).withIssuer("produto-realocacao").withSubject(autor)
+                .withClaimPresence("posicao").build().verify(token).getClaim("posicao").asString();
+    }
+
     private DecodedJWT verify(String token) {
 
         return JWT.require(algorithm)

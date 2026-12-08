@@ -121,7 +121,10 @@ public class AnvisaCargaService {
                  where id = ?
                 """, produtos.get(), modelos.get(), cargaId);
 
-        jdbcTemplate.update("delete from anvisa_carga where ativa = false");
+        jdbcTemplate.update("""
+                UPDATE processamento SET status='CONCLUIDO',concluido_em=clock_timestamp()
+                WHERE id=?
+                """,processamento.getId());
     }
 
     private Object[] parametrosProduto(UUID cargaId, Map<String, String> values) {

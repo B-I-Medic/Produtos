@@ -79,7 +79,7 @@ public class AnvisaAtualizacaoRepository {
 
         jdbcTemplate.update("""
                 update processamento
-                   set status = 'FALHOU', concluido_em = ?
+                   set status = 'INTERROMPIDO', concluido_em = ?, mensagem_erro='Execução Anvisa interrompida'
                  where id = ? and status = 'INICIADO'
                 """, timestamp(now), processamentoId);
     }

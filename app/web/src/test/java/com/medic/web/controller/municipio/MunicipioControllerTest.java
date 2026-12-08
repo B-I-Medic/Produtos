@@ -24,7 +24,6 @@ class MunicipioControllerTest {
 
         ConsultaMunicipioService municipioService = mock(ConsultaMunicipioService.class);
         var municipioResponse = TestDataFactory.municipioResponseDTO();
-        UUID centroDistribuicaoId = UUID.randomUUID();
         when(municipioService.getPage(org.mockito.ArgumentMatchers.any(MunicipioPaginaDTO.class)))
                 .thenReturn(Mono.just(new PaginaResponseDTO<>(List.of(municipioResponse), 1, 1)));
 
@@ -36,8 +35,7 @@ class MunicipioControllerTest {
                         .queryParam("tamanhoPagina", "10")
                         .queryParam("descricao", "Cidade")
                         .queryParam("estado", "SP")
-                        .queryParam("centroDistribuicao", centroDistribuicaoId.toString())
-                        .queryParam("ordenarPor", "centroDistribuicao")
+                        .queryParam("ordenarPor", "estado")
                         .queryParam("direcaoOrdenacao", "DESC")
                         .build())
                 .exchange()
@@ -47,8 +45,7 @@ class MunicipioControllerTest {
         org.mockito.Mockito.verify(municipioService).getPage(filtro.capture());
         Assertions.assertEquals("Cidade", filtro.getValue().getDescricao());
         Assertions.assertEquals("SP", filtro.getValue().getEstado());
-        Assertions.assertEquals(centroDistribuicaoId, filtro.getValue().getCentroDistribuicao());
-        Assertions.assertEquals("centroDistribuicao", filtro.getValue().getOrdenarPor());
+        Assertions.assertEquals("estado", filtro.getValue().getOrdenarPor());
         Assertions.assertEquals("DESC", filtro.getValue().getDirecaoOrdenacao());
     }
 

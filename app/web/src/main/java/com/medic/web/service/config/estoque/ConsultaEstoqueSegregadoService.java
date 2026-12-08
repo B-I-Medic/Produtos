@@ -1,5 +1,6 @@
 package com.medic.web.service.config.estoque;
 
+import com.medic.web.dto.config.estoque.segregado.EstoqueSegregadoEmpresaDTO;
 import com.medic.web.dto.config.estoque.segregado.EstoqueSegregadoPaginaDTO;
 import com.medic.web.dto.config.estoque.segregado.EstoqueSegregadoResponseDTO;
 import com.medic.web.dto.pagina.PaginaResponseDTO;
@@ -7,6 +8,7 @@ import com.medic.web.repository.config.estoque.segregado.EstoqueSegregadoReposit
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -16,6 +18,10 @@ public class ConsultaEstoqueSegregadoService {
 
     public ConsultaEstoqueSegregadoService(EstoqueSegregadoRepository repository) {
         this.repository = repository;
+    }
+
+    public Mono<List<EstoqueSegregadoEmpresaDTO>> listarEmpresasDoCatalogo() {
+        return repository.listarEmpresasDoCatalogo().collectList();
     }
 
     public Mono<PaginaResponseDTO<EstoqueSegregadoResponseDTO>> getPage(UUID empresaId,

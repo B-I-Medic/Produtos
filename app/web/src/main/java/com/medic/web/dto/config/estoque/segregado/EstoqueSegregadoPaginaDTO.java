@@ -12,13 +12,17 @@ import java.util.UUID;
 @Data
 public class EstoqueSegregadoPaginaDTO extends PaginaRequestDTO {
 
+    public enum Visao { PENDENCIAS, TODOS }
+
+    private UUID empresa;
+    private Visao visao;
     private String descricao;
 
     @Schema(description = "ID do município")
     private UUID municipio;
 
-    @Schema(example = "municipio", allowableValues = {"descricao", "municipio"})
-    @Pattern(regexp = "(?i)^(descricao|municipio)$", message = "Campo inválido para ordenação de estoques segregados")
+    @Schema(example = "municipio", allowableValues = {"empresa", "descricao", "municipio", "situacao"})
+    @Pattern(regexp = "(?i)^(empresa|descricao|municipio|situacao)$", message = "Campo inválido para ordenação de estoques segregados")
     private String ordenarPor;
 
     @Schema(example = "ASC", allowableValues = {"ASC", "DESC"})

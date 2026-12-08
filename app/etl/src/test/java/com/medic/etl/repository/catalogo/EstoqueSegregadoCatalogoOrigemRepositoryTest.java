@@ -1,13 +1,14 @@
 package com.medic.etl.repository.catalogo;
 
 import com.medic.etl.dto.catalogo.EstoqueSegregadoCatalogoItemDTO;
-import com.medic.etl.model.empresa.EmpresaModel;
+import com.medic.etl.dto.catalogo.OrigemEstoqueSegregado;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.ResultSet;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -34,11 +35,11 @@ class EstoqueSegregadoCatalogoOrigemRepositoryTest {
             RowMapper<?> mapper = invocation.getArgument(1);
             return List.of(mapper.mapRow(resultSet, 0));
         });
-        EmpresaModel empresa = empresa("01");
+        OrigemEstoqueSegregado empresa = empresa("01");
 
         List<EstoqueSegregadoCatalogoItemDTO> itens = repository.consultarUfx(empresa);
 
-        assertEquals(new EstoqueSegregadoCatalogoItemDTO(empresa.getId(), 42, "MATERIAL"), itens.getFirst());
+        assertEquals(new EstoqueSegregadoCatalogoItemDTO(empresa.id(), 42, "MATERIAL"), itens.getFirst());
         var sql = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(ufx).query(sql.capture(), any(RowMapper.class));
         assertTrue(sql.getValue().contains("FROM SYSADM.VETEES01 ES"));
@@ -62,11 +63,11 @@ class EstoqueSegregadoCatalogoOrigemRepositoryTest {
             RowMapper<?> mapper = invocation.getArgument(1);
             return List.of(mapper.mapRow(resultSet, 0));
         });
-        EmpresaModel empresa = empresa("21");
+        OrigemEstoqueSegregado empresa = empresa("21");
 
         List<EstoqueSegregadoCatalogoItemDTO> itens = repository.consultarS00(empresa);
 
-        assertEquals(new EstoqueSegregadoCatalogoItemDTO(empresa.getId(), 7, "Estoque"), itens.getFirst());
+        assertEquals(new EstoqueSegregadoCatalogoItemDTO(empresa.id(), 7, "Estoque"), itens.getFirst());
         var sql = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(s00).query(sql.capture(), any(RowMapper.class));
         assertTrue(sql.getValue().contains("FROM SYSADM.VETEES21 ES"));
@@ -88,10 +89,7 @@ class EstoqueSegregadoCatalogoOrigemRepositoryTest {
         assertTrue(sql.getAllValues().getLast().contains("JOIN SYSADM.VETENC" + sufixoVetenc + " NC"));
     }
 
-    private EmpresaModel empresa(String codigoEmpresa) {
-        EmpresaModel empresa = new EmpresaModel();
-        empresa.setId(java.util.UUID.randomUUID());
-        empresa.setCodigoEmpresa(codigoEmpresa);
-        return empresa;
+    private OrigemEstoqueSegregado empresa(String codigoEmpresa) {
+        return new OrigemEstoqueSegregado(UUID.randomUUID(), null, codigoEmpresa);
     }
 }

@@ -36,6 +36,7 @@ public class AtualizarAnvisaJob {
             log.info("Carga da Anvisa concluida com sucesso. Atualizacao {}", claim.atualizacaoId());
 
         } catch (Exception exception) {
+            claim.processamento().setMensagemErro(exception.getClass().getSimpleName());
             processamentoService.encerrarProcessamento(claim.processamento(), ProcessamentoStatus.FALHOU);
             atualizacaoRepository.fail(
                     claim.atualizacaoId(),

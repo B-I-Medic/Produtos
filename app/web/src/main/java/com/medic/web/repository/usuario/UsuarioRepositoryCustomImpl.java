@@ -45,7 +45,7 @@ public class UsuarioRepositoryCustomImpl implements UsuarioRepositoryCustom {
 
         String orderBy = orderBy(filtro);
         String where = where(filtro);
-        String sql = SELECT_PAGE + where + " ORDER BY " + orderBy + " LIMIT :limite OFFSET :deslocamento";
+        String sql = SELECT_PAGE + where + orderBy + " LIMIT :limite OFFSET :deslocamento";
 
         var query = bindFilters(databaseClient.sql(sql), filtro)
                 .bind("limite", limite)
@@ -121,26 +121,25 @@ public class UsuarioRepositoryCustomImpl implements UsuarioRepositoryCustom {
 
     private String orderBy(UsuarioPaginaDTO filtro) {
 
-        boolean defaultOrdering = filtro == null || filtro.getOrdenarPor() == null;
-        String field = defaultOrdering ? null : filtro.getOrdenarPor().toLowerCase(Locale.ROOT);
-
-        if (defaultOrdering) {
-            return "u.id ASC";
+        if (filtro == null || (filtro.getOrdenarPor() == null && filtro.getDirecaoOrdenacao() == null)) {
+            return "";
         }
+        if (filtro.getOrdenarPor() == null || filtro.getDirecaoOrdenacao() == null) {
+            throw new IllegalArgumentException("Informe a coluna e a direção da ordenação");
+        }
+        String field = filtro.getOrdenarPor().toLowerCase(Locale.ROOT);
 
         String column = ORDER_BY_COLUMNS.get(field);
         if (column == null) {
             throw new IllegalArgumentException("Campo inválido para ordenação de usuários");
         }
 
-        String direction = filtro.getDirecaoOrdenacao() == null
-                ? "ASC"
-                : filtro.getDirecaoOrdenacao().toUpperCase(Locale.ROOT);
+        String direction = filtro.getDirecaoOrdenacao().toUpperCase(Locale.ROOT);
 
         if (!"ASC".equals(direction) && !"DESC".equals(direction)) {
             throw new IllegalArgumentException("A direção da ordenação deve ser ASC ou DESC");
         }
 
-        return column + " " + direction + ", u.id ASC";
+        return " ORDER BY " + column + " " + direction + ", u.id ASC";
     }
 }

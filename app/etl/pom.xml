@@ -54,7 +54,13 @@
 			<scope>runtime</scope>
 		</dependency>
 
-		<!--		Devops-->
+		<dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Devops -->
 
 		<dependency>
 			<groupId>org.projectlombok</groupId>
@@ -83,6 +89,20 @@
 	</dependencies>
 
 	<build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../../database/sql/novo-estoque</directory>
+                <targetPath>novo-estoque</targetPath>
+                <includes>
+                    <include>cadastro_produtos_*.sql</include>
+                    <include>*_carga*.sql</include>
+                    <include>ufx_demanda_por_produto_parte_*.sql</include>
+                </includes>
+            </resource>
+        </resources>
 
 		<finalName>Etl</finalName>
 		<plugins>

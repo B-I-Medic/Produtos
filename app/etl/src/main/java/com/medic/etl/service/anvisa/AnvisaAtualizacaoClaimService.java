@@ -76,6 +76,7 @@ public class AnvisaAtualizacaoClaimService {
                 ProcessamentoDisparo.MANUAL
         );
 
+        processamento.setSolicitadoPor(registro.solicitadoPor());
         entityManager.flush();
 
         UUID leaseToken = UUID.randomUUID();

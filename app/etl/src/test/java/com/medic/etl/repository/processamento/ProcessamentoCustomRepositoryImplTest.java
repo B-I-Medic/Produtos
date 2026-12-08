@@ -15,6 +15,6 @@ class ProcessamentoCustomRepositoryImplTest {
     void shouldDeleteOnlyProcessingRowsOlderThanBusinessCutoff() {
         repository.excluirProcessamentosAntigos();
 
-        verify(jdbcTemplate).execute(org.mockito.ArgumentMatchers.contains("America/Sao_Paulo"));
+        verify(jdbcTemplate).execute("SELECT limpar_historico_cargas()");
     }
 }
