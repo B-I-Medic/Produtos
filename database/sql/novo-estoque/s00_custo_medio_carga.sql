@@ -1,0 +1,3 @@
+SELECT PUCDUS AS codigo_empresa, PUCDPR AS codigo_produto, PUVRCM AS custo_unitario
+FROM SYSADM.VETEPU
+WHERE PUCDUS IN (1, 21, 41, 61, 99) AND PUVRCM IS NOT NULL;
