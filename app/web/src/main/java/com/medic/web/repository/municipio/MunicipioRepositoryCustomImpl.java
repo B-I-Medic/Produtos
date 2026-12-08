@@ -103,15 +103,19 @@ public class MunicipioRepositoryCustomImpl implements MunicipioRepositoryCustom 
 
     private String orderBy(MunicipioPaginaDTO filtro) {
 
-        String field = filtro == null || filtro.getOrdenarPor() == null
-                ? "descricao" : filtro.getOrdenarPor().toLowerCase(Locale.ROOT);
+        if (filtro == null || (filtro.getOrdenarPor() == null && filtro.getDirecaoOrdenacao() == null)) {
+            return "";
+        }
+        if (filtro.getOrdenarPor() == null || filtro.getDirecaoOrdenacao() == null) {
+            throw new IllegalArgumentException("Informe a coluna e a direção da ordenação");
+        }
+        String field = filtro.getOrdenarPor().toLowerCase(Locale.ROOT);
 
         String column = ORDER_BY_COLUMNS.get(field);
 
         if (column == null) throw new IllegalArgumentException("Campo inválido para ordenação de municípios");
 
-        String direction = filtro == null || filtro.getDirecaoOrdenacao() == null
-                ? "ASC" : filtro.getDirecaoOrdenacao().toUpperCase(Locale.ROOT);
+        String direction = filtro.getDirecaoOrdenacao().toUpperCase(Locale.ROOT);
 
         if (!"ASC".equals(direction) && !"DESC".equals(direction)) {
             throw new IllegalArgumentException("A direção da ordenação deve ser ASC ou DESC");

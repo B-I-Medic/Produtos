@@ -32,8 +32,8 @@ public class NovoForecastController {
         @Valid @ModelAttribute Filtros filtros,
         @RequestParam(defaultValue = "1") @Min(1) int numeroPagina,
         @RequestParam(defaultValue = "20") @Min(1) @Max(200) int tamanhoPagina,
-        @RequestParam(defaultValue = "MUNICIPIO") Ordenacao ordenarPor,
-        @RequestParam(defaultValue = "ASC") Direcao direcaoOrdenacao
+        @RequestParam(required = false) Ordenacao ordenarPor,
+        @RequestParam(required = false) Direcao direcaoOrdenacao
     ) {
         return repository.listarGrupos(filtros, numeroPagina, tamanhoPagina, ordenarPor, direcaoOrdenacao);
     }
