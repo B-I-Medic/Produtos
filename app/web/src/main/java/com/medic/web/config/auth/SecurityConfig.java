@@ -71,6 +71,10 @@ public class SecurityConfig implements WebFluxConfigurer {
                                         "/auth/forgot-password",
                                         "/auth/reset-password"
                                 ).permitAll()
+                                .pathMatchers(HttpMethod.GET, "/forecast/v2/municipios-anvisa",
+                                        "/forecast/v2/empresas", "/forecast/v2/produtos",
+                                        "/forecast/v2/produtos/indicadores", "/forecast/v2/cargas")
+                                .access(hasRole("USER", roleHierarchy))
                                 .pathMatchers("/auth/first-acess",
                                         "/centro-distribuicao/get/paginado",
                                         "/empresa/get/paginado",
