@@ -75,6 +75,15 @@ public class SecurityConfig implements WebFluxConfigurer {
                                         "/forecast/v2/empresas", "/forecast/v2/produtos",
                                         "/forecast/v2/produtos/indicadores", "/forecast/v2/cargas")
                                 .access(hasRole("USER", roleHierarchy))
+                                .pathMatchers(HttpMethod.GET,
+                                        "/forecast/v2/realocacoes/origens", "/forecast/v2/realocacoes/relatorios",
+                                        "/forecast/v2/realocacoes/relatorios/*")
+                                .access(hasRole("USER", roleHierarchy))
+                                .pathMatchers(HttpMethod.POST, "/forecast/v2/realocacoes/simulacao",
+                                        "/forecast/v2/realocacoes/relatorios")
+                                .access(hasRole("USER", roleHierarchy))
+                                .pathMatchers(HttpMethod.DELETE, "/forecast/v2/realocacoes/relatorios/*")
+                                .access(hasRole("USER", roleHierarchy))
                                 .pathMatchers("/auth/first-acess",
                                         "/centro-distribuicao/get/paginado",
                                         "/empresa/get/paginado",
