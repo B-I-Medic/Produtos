@@ -78,7 +78,7 @@ final class JdbcLoadFixture {
         doAnswer(i->{batches.add(new HashMap<>(params));return null;}).when(stmt).addBatch();
         when(stmt.executeUpdate()).thenAnswer(i->sql.contains("SET publicada = true")?published:1);
         when(stmt.executeQuery()).thenAnswer(i-> {
-            if(sql.contains("FROM config_schedule")) {
+            if(sql.contains("FROM agendamento_rotina")) {
                 var rs=mock(ResultSet.class);
                 when(rs.next()).thenReturn(activeSchedule != null,false);
                 when(rs.getBoolean("ativo")).thenReturn(Boolean.TRUE.equals(activeSchedule));

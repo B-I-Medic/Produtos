@@ -23,16 +23,16 @@ import java.util.UUID;
 public class EstoqueSegregadoRepositoryCustomImpl implements EstoqueSegregadoRepositoryCustom {
 
     private static final String FROM_SQL = """
-            FROM novo_forecast_catalogo_segregado esp
-            JOIN novo_estoque_empresa_origem origem
+            FROM vw_catalogo_estoque_segregado esp
+            JOIN empresa_origem origem
               ON origem.fonte = esp.fonte AND origem.codigo_empresa = esp.codigo_empresa
-            JOIN novo_estoque_empresa e ON e.cnpj = origem.cnpj_titular
+            JOIN empresa e ON e.cnpj = origem.cnpj_titular
             LEFT JOIN municipio m ON m.cod_ibge = esp.cod_ibge
             LEFT JOIN (
                 SELECT DISTINCT fonte, codigo_empresa, codigo_local_segregado
                 FROM (
                     SELECT fonte, codigo_empresa, codigo_local_segregado
-                    FROM novo_estoque_detalhe_atual
+                    FROM vw_estoque_detalhe_atual
                     WHERE categoria = 'SEGREGADO' AND NOT vencido
                       AND btrim(codigo_tipo) ~ '^[1]([.]0+)?$'
                     GROUP BY fonte, codigo_empresa, codigo_local_segregado, codigo_produto
@@ -77,9 +77,9 @@ public class EstoqueSegregadoRepositoryCustomImpl implements EstoqueSegregadoRep
     public Flux<EstoqueSegregadoEmpresaDTO> listarEmpresasDoCatalogo() {
         return databaseClient.sql("""
                 SELECT s.id, e.descricao
-                FROM novo_estoque_empresa_origem s
-                JOIN novo_estoque_empresa e ON e.cnpj = s.cnpj_titular
-                WHERE EXISTS (SELECT 1 FROM estoque_segregado_catalogo c WHERE c.id_origem = s.id)
+                FROM empresa_origem s
+                JOIN empresa e ON e.cnpj = s.cnpj_titular
+                WHERE EXISTS (SELECT 1 FROM catalogo_estoque_segregado c WHERE c.id_origem = s.id)
                 ORDER BY lower(e.descricao), s.id
                 """)
                 .map((row, metadata) -> new EstoqueSegregadoEmpresaDTO(

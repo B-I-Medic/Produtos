@@ -20,7 +20,7 @@ public class RealocacaoRepository {
 
     public Mono<Posicao> destino(Chave chave) {
         return banco.sql("""
-            SELECT * FROM novo_forecast_item_atual
+            SELECT * FROM vw_forecast_produto_atual
             WHERE cod_ibge = :ibge AND cnpj_titular = :cnpj AND codigo_produto = :produto
               AND anvisa = :anvisa AND unidade_estoque = :unidade AND necessidade < 0
             """).bind("ibge", chave.codigoIbge()).bind("cnpj", chave.cnpj())
@@ -31,7 +31,7 @@ public class RealocacaoRepository {
     public Flux<Posicao> origens(Chave destino, Produto produto, Local empresa, Local municipio,
                                  Disponibilidade disponibilidade) {
         return banco.sql("""
-            SELECT * FROM novo_forecast_item_atual
+            SELECT * FROM vw_forecast_produto_atual
             WHERE anvisa = :anvisa AND unidade_estoque = :unidade AND estoque_total > 0
               AND (:estoque OR necessidade > 0)
               AND (codigo_produto = :produto) = :mesmoProduto

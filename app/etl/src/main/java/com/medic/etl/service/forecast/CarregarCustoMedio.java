@@ -25,21 +25,21 @@ class CarregarCustoMedio {
                 }
                 if (!restaurar) {
                     executar(destino, """
-                        INSERT INTO novo_estoque_custo_carga (id, fonte, referencia_em)
+                        INSERT INTO carga_custo_medio (id, fonte, referencia_em)
                         VALUES (?, ?, now())
                         """, carga, fonte);
                     System.out.printf("%s: %d custos extraídos.%n", fonte, carregar(destino, bancoOrigem, fonte, carga));
                 }
                 executar(destino, """
-                    UPDATE novo_estoque_custo_carga SET publicada = false WHERE fonte = ? AND publicada
+                    UPDATE carga_custo_medio SET publicada = false WHERE fonte = ? AND publicada
                     """, fonte);
                 if (executar(destino, """
-                    UPDATE novo_estoque_custo_carga SET publicada = true WHERE id = ? AND fonte = ?
+                    UPDATE carga_custo_medio SET publicada = true WHERE id = ? AND fonte = ?
                     """, carga, fonte) != 1) {
                     throw new SQLException("Carga de custo inexistente para a fonte: " + carga);
                 }
-                executar(destino, "UPDATE novo_estoque_custo_carga SET concluida_em=clock_timestamp() WHERE id=?", carga);
-                tentativa.publicar(destino, "novo_estoque_custo_carga", carga);
+                executar(destino, "UPDATE carga_custo_medio SET concluida_em=clock_timestamp() WHERE id=?", carga);
+                tentativa.publicar(destino, "carga_custo_medio", carga);
                 destino.commit();
                 tentativa.confirmar();
                 System.out.printf("Carga de custo %s publicada: %s%n", fonte, carga);
@@ -57,7 +57,7 @@ class CarregarCustoMedio {
         long total = 0;
         try (var origem = bancoOrigem.getConnection(); var consulta = origem.createStatement();
              var linhas = consulta.executeQuery(sql); var gravacao = destino.prepareStatement("""
-                 INSERT INTO novo_estoque_custo_medio
+                 INSERT INTO custo_medio_produto
                      (carga_id, fonte, codigo_empresa, codigo_produto, custo_unitario)
                  VALUES (?, ?, ?, ?, ?)
                  """)) {

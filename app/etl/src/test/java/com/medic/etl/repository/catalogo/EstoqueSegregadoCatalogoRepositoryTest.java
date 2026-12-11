@@ -47,7 +47,7 @@ class EstoqueSegregadoCatalogoRepositoryTest {
         assertEquals("42", itens.getFirst().getCodSegregado());
         var sql = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class));
-        assertTrue(sql.getValue().contains("from novo_forecast_catalogo_segregado es"));
+        assertTrue(sql.getValue().contains("from vw_catalogo_estoque_segregado es"));
         assertTrue(sql.getValue().contains("es.cod_ibge is not null"));
     }
 
@@ -88,7 +88,7 @@ class EstoqueSegregadoCatalogoRepositoryTest {
 
         repository.reconciliar(Map.of(idEmpresa, List.of()));
 
-        verify(jdbcTemplate).update("DELETE FROM estoque_segregado_catalogo WHERE id_origem = ? AND cod_ibge IS NULL", idEmpresa);
+        verify(jdbcTemplate).update("DELETE FROM catalogo_estoque_segregado WHERE id_origem = ? AND cod_ibge IS NULL", idEmpresa);
         org.mockito.Mockito.verifyNoMoreInteractions(jdbcTemplate);
 
         org.mockito.Mockito.reset(jdbcTemplate);

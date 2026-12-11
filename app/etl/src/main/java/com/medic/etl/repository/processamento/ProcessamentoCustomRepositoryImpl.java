@@ -18,7 +18,7 @@ public class ProcessamentoCustomRepositoryImpl implements ProcessamentoCustomRep
 
         jdbcTemplate.execute("SELECT limpar_historico_cargas()");
         jdbcTemplate.update("""
-                DELETE FROM schedule_solicitacao s
+                DELETE FROM agendamento_solicitacao s
                 WHERE s.status IN ('CONCLUIDA','FALHOU') AND s.concluido_em < now()-interval '3 days'
                     AND NOT EXISTS (SELECT 1 FROM processamento p WHERE p.solicitacao_id=s.id)
                 """);

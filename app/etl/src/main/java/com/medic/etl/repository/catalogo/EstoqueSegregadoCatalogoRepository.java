@@ -20,14 +20,14 @@ import java.util.UUID;
 public class EstoqueSegregadoCatalogoRepository {
 
     private static final String UPSERT = """
-            INSERT INTO estoque_segregado_catalogo (
+            INSERT INTO catalogo_estoque_segregado (
                 id, id_origem, cod_segregado, descricao
             ) VALUES (?, ?, ?, ?)
             ON CONFLICT (id_origem, cod_segregado)
             DO UPDATE SET
                 descricao = EXCLUDED.descricao,
                 atualizado_em = now()
-            WHERE estoque_segregado_catalogo.descricao IS DISTINCT FROM EXCLUDED.descricao
+            WHERE catalogo_estoque_segregado.descricao IS DISTINCT FROM EXCLUDED.descricao
             """;
 
     private final JdbcTemplate jdbcTemplate;
@@ -39,7 +39,7 @@ public class EstoqueSegregadoCatalogoRepository {
     public List<OrigemEstoqueSegregado> listarOrigensDoSegregado() {
         return jdbcTemplate.query("""
                 SELECT id, fonte, codigo_empresa
-                FROM novo_estoque_empresa_origem
+                FROM empresa_origem
                 WHERE fonte IN ('UFX', 'S00')
                 ORDER BY fonte, codigo_empresa
                 """, (rs, rowNum) -> new OrigemEstoqueSegregado(
@@ -54,7 +54,7 @@ public class EstoqueSegregadoCatalogoRepository {
                     es.fonte as viman,
                     es.cod_ibge as CodIBGE,
                     es.cod_segregado as codSegregado
-                from novo_forecast_catalogo_segregado es
+                from vw_catalogo_estoque_segregado es
                 where es.cod_ibge is not null
                 order by
                     es.fonte,
@@ -108,12 +108,12 @@ public class EstoqueSegregadoCatalogoRepository {
     private void excluirAusentes(UUID idEmpresa, List<EstoqueSegregadoCatalogoItemDTO> itens) {
 
         if (itens.isEmpty()) {
-            jdbcTemplate.update("DELETE FROM estoque_segregado_catalogo WHERE id_origem = ? AND cod_ibge IS NULL", idEmpresa);
+            jdbcTemplate.update("DELETE FROM catalogo_estoque_segregado WHERE id_origem = ? AND cod_ibge IS NULL", idEmpresa);
             return;
         }
 
         String placeholders = String.join(", ", java.util.Collections.nCopies(itens.size(), "?"));
-        String sql = "DELETE FROM estoque_segregado_catalogo " +
+        String sql = "DELETE FROM catalogo_estoque_segregado " +
                 "WHERE id_origem = ? AND cod_ibge IS NULL AND cod_segregado NOT IN (" + placeholders + ")";
         List<Object> valoresSql = new ArrayList<>(itens.size() + 1);
         valoresSql.add(idEmpresa);

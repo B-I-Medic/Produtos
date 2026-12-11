@@ -10,7 +10,7 @@ import java.util.Set;
 class CarregarCadastroProduto {
     private static final String MAPA = """
         SELECT view_produto
-        FROM novo_estoque_empresa_origem
+        FROM empresa_origem
         WHERE fonte = ?
         ORDER BY codigo_empresa
         FOR UPDATE
@@ -31,13 +31,13 @@ class CarregarCadastroProduto {
         """;
 
     private static final String PUBLICAR = """
-        INSERT INTO novo_estoque_produto (
+        INSERT INTO produto (
             fonte, codigo_empresa, codigo_produto, descricao, anvisa,
             unidade_estoque, codigo_tipo, descricao_tipo, topico, atualizado_em, ativo
         )
         SELECT e.fonte, e.codigo_empresa, p.codigo_produto, p.descricao, p.anvisa,
                p.unidade_estoque, p.codigo_tipo, p.descricao_tipo, p.topico, now(), true
-        FROM novo_estoque_empresa_origem e
+        FROM empresa_origem e
         JOIN produtos_extraidos p ON p.view_produto = e.view_produto
         WHERE e.fonte = ?
         ON CONFLICT (fonte, codigo_empresa, codigo_produto) DO UPDATE
@@ -48,9 +48,9 @@ class CarregarCadastroProduto {
         """;
 
     private static final String INATIVAR_AUSENTES = """
-        UPDATE novo_estoque_produto p
+        UPDATE produto p
         SET ativo = false, atualizado_em = now()
-        FROM novo_estoque_empresa_origem e
+        FROM empresa_origem e
         WHERE p.fonte = ? AND p.ativo
           AND e.fonte = p.fonte AND e.codigo_empresa = p.codigo_empresa
           AND NOT EXISTS (

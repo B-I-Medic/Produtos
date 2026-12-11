@@ -17,10 +17,10 @@ public interface EstoqueSegregadoRepository extends
 {
     @Modifying
     @Query("""
-            UPDATE estoque_segregado_catalogo c
+            UPDATE catalogo_estoque_segregado c
             SET cod_ibge = :codIbge, atualizado_por = :usuario, atualizado_em = :agora
             WHERE c.id = :id
-              AND EXISTS (SELECT 1 FROM novo_forecast_catalogo_segregado v WHERE v.id = c.id)
+              AND EXISTS (SELECT 1 FROM vw_catalogo_estoque_segregado v WHERE v.id = c.id)
             """)
     Mono<Integer> vincularMunicipio(UUID id, String codIbge, UUID usuario, Instant agora);
 }

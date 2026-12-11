@@ -33,12 +33,12 @@ class CarregarDemandaForecast {
                 }
                 if (!restaurar) {
                     executar(destino, """
-                        INSERT INTO novo_forecast_demanda_carga (id, data_referencia, possui_aprovados_diarios)
+                        INSERT INTO carga_demanda (id, data_referencia, possui_aprovados_diarios)
                         VALUES (?, ?, true)
                         """,
                         id, referencia);
                     executar(destino, """
-                        CREATE TEMP TABLE demanda_extraida (LIKE novo_forecast_demanda, data_aprovada date)
+                        CREATE TEMP TABLE demanda_extraida (LIKE demanda_produto, data_aprovada date)
                         ON COMMIT DROP
                         """);
                     try (var origem = conectar("PRODUTOS_ORIGEM")) {
@@ -47,7 +47,7 @@ class CarregarDemandaForecast {
                         }
                     }
                     executar(destino, """
-                        INSERT INTO novo_forecast_demanda
+                        INSERT INTO demanda_produto
                         SELECT carga_id, fonte, codigo_empresa, codigo_produto, cod_ibge,
                                sum(consumo_bloco_1), sum(consumo_bloco_2), sum(consumo_bloco_3),
                                sum(quantidade_orcamentos_aprovados)
@@ -55,7 +55,7 @@ class CarregarDemandaForecast {
                         GROUP BY carga_id, fonte, codigo_empresa, codigo_produto, cod_ibge
                         """);
                     executar(destino, """
-                        INSERT INTO novo_forecast_aprovado_dia
+                        INSERT INTO demanda_aprovada_dia
                         SELECT carga_id, codigo_empresa, codigo_produto, cod_ibge, data_aprovada,
                                sum(quantidade_orcamentos_aprovados)
                         FROM demanda_extraida
@@ -63,13 +63,13 @@ class CarregarDemandaForecast {
                         GROUP BY carga_id, codigo_empresa, codigo_produto, cod_ibge, data_aprovada
                         HAVING sum(quantidade_orcamentos_aprovados) <> 0
                         """);
-                    executar(destino, "UPDATE novo_forecast_demanda_carga SET concluida_em = clock_timestamp() WHERE id = ?", id);
+                    executar(destino, "UPDATE carga_demanda SET concluida_em = clock_timestamp() WHERE id = ?", id);
                 }
-                executar(destino, "UPDATE novo_forecast_demanda_carga SET publicada = false WHERE publicada");
-                if (executar(destino, "UPDATE novo_forecast_demanda_carga SET publicada = true WHERE id = ?", id) != 1) {
+                executar(destino, "UPDATE carga_demanda SET publicada = false WHERE publicada");
+                if (executar(destino, "UPDATE carga_demanda SET publicada = true WHERE id = ?", id) != 1) {
                     throw new SQLException("Carga de demanda inexistente.");
                 }
-                tentativa.publicar(destino, "novo_forecast_demanda_carga", id);
+                tentativa.publicar(destino, "carga_demanda", id);
                 destino.commit();
                 tentativa.confirmar();
                 System.out.println("Carga de demanda publicada: " + id);
@@ -207,8 +207,8 @@ final class TentativaCarga implements AutoCloseable {
 
     public void publicar(Connection destino, String tabela, UUID carga) throws SQLException {
         if (tabela != null) {
-            if (!java.util.Set.of("novo_estoque_carga","novo_estoque_custo_carga",
-                    "novo_forecast_demanda_carga").contains(tabela)) {
+            if (!java.util.Set.of("carga_estoque","carga_custo_medio",
+                    "carga_demanda").contains(tabela)) {
                 throw new IllegalArgumentException("Tabela de carga inválida");
             }
             executar(destino, "UPDATE " + tabela + " SET processamento_id=? WHERE id=?", id, carga);

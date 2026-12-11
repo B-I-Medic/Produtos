@@ -38,7 +38,7 @@ public class ExecucaoRotinaService {
                 c.setAutoCommit(false);
                 try (var s=c.prepareStatement("""
                     SELECT cron,ativo,ultima_verificacao,clock_timestamp() AS agora
-                    FROM config_schedule WHERE job=? FOR UPDATE SKIP LOCKED
+                    FROM agendamento_rotina WHERE job=? FOR UPDATE SKIP LOCKED
                     """)) {
                     s.setString(1,job.getJob().name());
                     try (var r=s.executeQuery()) {
@@ -48,7 +48,7 @@ public class ExecucaoRotinaService {
                             var proxima=org.springframework.scheduling.support.CronExpression.parse(r.getString("cron"))
                                 .next(ultima.atZoneSameInstant(java.time.ZoneId.of("America/Sao_Paulo")));
                             devido=r.getBoolean("ativo") && proxima!=null && !proxima.toInstant().isAfter(agora.toInstant());
-                            try (var u=c.prepareStatement("UPDATE config_schedule SET ultima_verificacao=? WHERE job=?")) {
+                            try (var u=c.prepareStatement("UPDATE agendamento_rotina SET ultima_verificacao=? WHERE job=?")) {
                                 u.setObject(1,agora);u.setString(2,job.getJob().name());u.executeUpdate();
                             }
                         }
@@ -66,10 +66,10 @@ public class ExecucaoRotinaService {
 
     private void executar(Job job, UUID solicitacao, UUID usuario) {
         if (solicitacao != null && banco.queryForObject(
-                "SELECT status FROM schedule_solicitacao WHERE id=?",String.class,solicitacao).equals("FALHOU")) return;
+                "SELECT status FROM agendamento_solicitacao WHERE id=?",String.class,solicitacao).equals("FALHOU")) return;
         DisparoCarga.definir(solicitacao == null ? "AUTOMATICO" : "MANUAL", usuario, solicitacao);
         try {
-            banco.update("UPDATE config_schedule SET ultima_execucao=clock_timestamp() WHERE job=?", job.getJob().name());
+            banco.update("UPDATE agendamento_rotina SET ultima_execucao=clock_timestamp() WHERE job=?", job.getJob().name());
             var nome=job.getJob().name();
             if (nome.equals("SINCRONIZAR_ESTOQUE_SEGREGADO") || nome.equals("EXCLUIR_PROCESSAMENTOS_ANTIGOS")) {
                 try (var tentativa=TentativaCarga.iniciar(destino,nome,null,null)) {
@@ -85,11 +85,11 @@ public class ExecucaoRotinaService {
                 }
             } else job.run();
             if (solicitacao != null) banco.update("""
-                UPDATE schedule_solicitacao SET status='CONCLUIDA',concluido_em=clock_timestamp() WHERE id=?
+                UPDATE agendamento_solicitacao SET status='CONCLUIDA',concluido_em=clock_timestamp() WHERE id=?
                 """,solicitacao);
         } catch (Exception e) {
             if (solicitacao != null) banco.update("""
-                UPDATE schedule_solicitacao SET status='FALHOU',concluido_em=clock_timestamp(),mensagem=?
+                UPDATE agendamento_solicitacao SET status='FALHOU',concluido_em=clock_timestamp(),mensagem=?
                 WHERE id=?
                 """,e.getClass().getSimpleName(),solicitacao);
             org.slf4j.LoggerFactory.getLogger(getClass()).error("Falha ao executar rotina {}",job.getJob(),e);
@@ -99,23 +99,23 @@ public class ExecucaoRotinaService {
     @Scheduled(fixedDelay = 5000)
     public void consumirSolicitacoes() {
         var pedidos=banco.query("""
-            UPDATE schedule_solicitacao s SET status='EM_EXECUCAO',iniciada_em=clock_timestamp()
-            WHERE id IN (SELECT id FROM schedule_solicitacao WHERE status='PENDENTE'
+            UPDATE agendamento_solicitacao s SET status='EM_EXECUCAO',iniciada_em=clock_timestamp()
+            WHERE id IN (SELECT id FROM agendamento_solicitacao WHERE status='PENDENTE'
                 ORDER BY solicitado_em FOR UPDATE SKIP LOCKED LIMIT 1)
-            RETURNING id, schedule_id, solicitado_por
-            """,(rs,n)->new Pedido(rs.getObject("id",UUID.class),rs.getObject("schedule_id",UUID.class),
+            RETURNING id, agendamento_id, solicitado_por
+            """,(rs,n)->new Pedido(rs.getObject("id",UUID.class),rs.getObject("agendamento_id",UUID.class),
                 rs.getObject("solicitado_por",UUID.class)));
         for (var pedido:pedidos) {
-            var rotina=banco.queryForObject("SELECT job FROM config_schedule WHERE id=?",String.class,pedido.schedule());
+            var rotina=banco.queryForObject("SELECT job FROM agendamento_rotina WHERE id=?",String.class,pedido.schedule());
             var job=configuracao.getObject().todasRotinas().stream()
                 .filter(j->j.getJob().name().equals(rotina)).findFirst();
             if (job.isEmpty()) {
-                banco.update("UPDATE schedule_solicitacao SET status='FALHOU',concluido_em=now(),mensagem='Rotina indisponível' WHERE id=?",pedido.id());
+                banco.update("UPDATE agendamento_solicitacao SET status='FALHOU',concluido_em=now(),mensagem='Rotina indisponível' WHERE id=?",pedido.id());
                 continue;
             }
             try { executor.execute(()->executar(job.get(),pedido.id(),pedido.usuario())); }
             catch (RuntimeException e) {
-                banco.update("UPDATE schedule_solicitacao SET status='FALHOU',concluido_em=now(),mensagem='Executor indisponível' WHERE id=?",pedido.id());
+                banco.update("UPDATE agendamento_solicitacao SET status='FALHOU',concluido_em=now(),mensagem='Executor indisponível' WHERE id=?",pedido.id());
             }
         }
     }
@@ -144,13 +144,13 @@ public class ExecucaoRotinaService {
             }
         }
         banco.update("""
-            UPDATE schedule_solicitacao s SET status='FALHOU',concluido_em=clock_timestamp(),
+            UPDATE agendamento_solicitacao s SET status='FALHOU',concluido_em=clock_timestamp(),
                 mensagem='Disparo interrompido antes do início da tentativa'
             WHERE status='EM_EXECUCAO' AND iniciada_em < now()-interval '2 minutes'
                 AND NOT EXISTS (SELECT 1 FROM processamento p WHERE p.solicitacao_id=s.id)
             """);
         banco.update("""
-            UPDATE schedule_solicitacao s SET status=CASE WHEN p.status='CONCLUIDO' THEN 'CONCLUIDA' ELSE 'FALHOU' END,
+            UPDATE agendamento_solicitacao s SET status=CASE WHEN p.status='CONCLUIDO' THEN 'CONCLUIDA' ELSE 'FALHOU' END,
                 concluido_em=p.concluido_em,mensagem=p.mensagem_erro
             FROM processamento p WHERE p.solicitacao_id=s.id AND s.status='EM_EXECUCAO' AND p.status<>'INICIADO'
             """);

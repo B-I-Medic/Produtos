@@ -34,7 +34,7 @@ class NovoForecastPostgresTest {
     @Test
     void paginaSubtotaisComFiltroGlobalEExpandeMantendoOsIndicadores() {
         var produto = banco.sql("""
-            SELECT codigo_produto FROM novo_forecast_item_atual
+            SELECT codigo_produto FROM vw_forecast_produto_atual
             GROUP BY codigo_produto HAVING count(DISTINCT cod_ibge) > 1
             ORDER BY codigo_produto LIMIT 1
             """).mapValue(String.class).one().block(Duration.ofSeconds(10));
@@ -74,11 +74,11 @@ class NovoForecastPostgresTest {
     void detalhaConsumoEAprovadosDosSeteDiasDaCarga() {
         var item = banco.sql("""
             SELECT i.cod_ibge, i.anvisa, i.unidade_estoque, i.cnpj_titular, i.codigo_produto
-            FROM novo_forecast_item_atual i
+            FROM vw_forecast_produto_atual i
             ORDER BY EXISTS (
-                SELECT 1 FROM novo_forecast_aprovado_dia a
-                JOIN novo_forecast_demanda_carga c ON c.id = a.carga_id AND c.publicada
-                JOIN novo_estoque_empresa_origem e ON e.fonte = 'UFX' AND e.codigo_empresa = a.codigo_empresa
+                SELECT 1 FROM demanda_aprovada_dia a
+                JOIN carga_demanda c ON c.id = a.carga_id AND c.publicada
+                JOIN empresa_origem e ON e.fonte = 'UFX' AND e.codigo_empresa = a.codigo_empresa
                 WHERE e.cnpj_titular = i.cnpj_titular AND a.cod_ibge = i.cod_ibge AND a.codigo_produto = i.codigo_produto
                     AND a.data_prevista < c.data_referencia + 7
             ) DESC, i.demanda DESC LIMIT 1
