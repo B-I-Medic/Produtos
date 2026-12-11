@@ -100,10 +100,13 @@ class RealocacaoFlowTest {
         var user=TestDataFactory.usuarioModel();
         var id=UUID.randomUUID();
         var simulation=new Simulacao(List.of(),List.of(),List.of());
+        db.rowsForStatement("FROM relatorio_realocacao_posicao", List.of());
+        db.rowsForStatement("FROM relatorio_realocacao_linha", List.of());
+        db.rowsForStatement("FROM relatorio_realocacao_saldo", List.of());
         var values=new HashMap<String,Object>(Map.of("id",id,"nome","Relatório","criado_em",OffsetDateTime.now(),
             "autor_id",user.getId(),"autor_nome",user.getNome(),"simulacao",json.writeValueAsString(simulation)));
         db.row(values);
-        var repository=new RealocacaoRelatorioRepository(db.client,json);
+        var repository=new RealocacaoRelatorioRepository(db.client);
         assertEquals(id,repository.salvar(user,"  Relatório  ",simulation).block().resumo().id());
         assertEquals("Relatório",db.bindings.get("nome"));
         assertEquals(user.getId(),db.bindings.get("autor"));

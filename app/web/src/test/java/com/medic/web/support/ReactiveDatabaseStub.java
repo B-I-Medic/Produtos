@@ -19,17 +19,25 @@ public final class ReactiveDatabaseStub {
     public final Map<String,Object> bindings = new HashMap<>();
     public final List<String> statements = new ArrayList<>();
     public List<Map<String,Object>> data = new ArrayList<>();
+    public final Map<String, List<Map<String,Object>>> respostasPorSql = new HashMap<>();
+    private List<Map<String,Object>> dadosDaConsulta = data;
     public long updated = 1;
 
     @SuppressWarnings({"unchecked","rawtypes"})
     public ReactiveDatabaseStub() {
-        when(client.sql(anyString())).thenAnswer(i -> { statements.add(i.getArgument(0)); return query; });
+        when(client.sql(anyString())).thenAnswer(i -> {
+            String sql = i.getArgument(0);
+            statements.add(sql);
+            dadosDaConsulta = respostasPorSql.entrySet().stream()
+                .filter(e -> sql.contains(e.getKey())).map(Map.Entry::getValue).findFirst().orElse(data);
+            return query;
+        });
         when(query.bind(anyString(),any())).thenAnswer(i -> {bindings.put(i.getArgument(0),i.getArgument(1));return query;});
         when(query.bindNull(anyString(),any())).thenAnswer(i -> {bindings.put(i.getArgument(0),null);return query;});
         when(query.map(any(BiFunction.class))).thenAnswer(i -> {
             BiFunction<Row,RowMetadata,Object> mapper=i.getArgument(0);
             var mapped=new ArrayList<Object>();
-            for(var values:data) {
+            for(var values:dadosDaConsulta) {
                 Row row=mock(Row.class);
                 when(row.get(anyString(),any(Class.class))).thenAnswer(call -> values.get(call.getArgument(0)));
                 when(row.get(anyString())).thenAnswer(call -> values.get(call.getArgument(0)));
@@ -48,5 +56,8 @@ public final class ReactiveDatabaseStub {
     }
 
     public void row(Map<String,Object> values) { data=new ArrayList<>(List.of(new HashMap<>(values))); }
+    public void rowsForStatement(String fragment, List<Map<String,Object>> rows) {
+        respostasPorSql.put(fragment, new ArrayList<>(rows));
+    }
     public String sql() { return statements.getLast(); }
 }

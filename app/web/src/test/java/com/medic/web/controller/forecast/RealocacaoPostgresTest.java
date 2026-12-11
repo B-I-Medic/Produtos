@@ -30,15 +30,15 @@ class RealocacaoPostgresTest {
     private final JwtService jwt = new JwtService();
     private final JsonMapper json = JsonMapper.builder().build();
     private final RealocacaoService service = new RealocacaoService(new RealocacaoRepository(banco), jwt, json);
-    private final RealocacaoRelatorioRepository relatorios = new RealocacaoRelatorioRepository(banco, json);
+    private final RealocacaoRelatorioRepository relatorios = new RealocacaoRelatorioRepository(banco);
 
     @Test
     void buscaEstoqueMesmoComFaltaESomenteSobraQuandoSolicitado() {
         var chave = banco.sql("""
             SELECT d.cod_ibge, d.cnpj_titular, d.codigo_produto, d.anvisa, d.unidade_estoque
-            FROM novo_forecast_item_atual d
+            FROM vw_forecast_produto_atual d
             WHERE d.necessidade < 0 AND EXISTS (
-                SELECT 1 FROM novo_forecast_item_atual o
+                SELECT 1 FROM vw_forecast_produto_atual o
                 WHERE o.codigo_produto = d.codigo_produto AND o.anvisa = d.anvisa
                   AND o.unidade_estoque = d.unidade_estoque AND o.estoque_total >= 1 AND o.necessidade <= 0
                   AND (o.cod_ibge, o.cnpj_titular) <> (d.cod_ibge, d.cnpj_titular)
@@ -102,13 +102,13 @@ class RealocacaoPostgresTest {
             assertThatThrownBy(() -> relatorios.excluir(autor.getId(), id).block(TEMPO)).isInstanceOf(NotFoundException.class);
             assertThat(forecast()).isEqualByComparingTo(antes);
         } finally {
-            banco.sql("DELETE FROM novo_forecast_realocacao WHERE id = :id")
+            banco.sql("DELETE FROM relatorio_realocacao WHERE id = :id")
                 .bind("id", id).fetch().rowsUpdated().block(TEMPO);
         }
     }
 
     private BigDecimal forecast() {
-        return banco.sql("SELECT sum(necessidade) FROM novo_forecast_item_atual")
+        return banco.sql("SELECT sum(necessidade) FROM vw_forecast_produto_atual")
             .mapValue(BigDecimal.class).one().block(TEMPO);
     }
 
