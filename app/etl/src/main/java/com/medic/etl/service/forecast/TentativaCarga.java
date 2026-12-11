@@ -36,10 +36,11 @@ public final class TentativaCarga implements AutoCloseable {
             var contexto = DisparoCarga.atual();
             executar(controle, """
                 INSERT INTO processamento(id,iniciado_em,status,entidade,tipo_disparo,rotina,fonte,categoria,
-                    solicitado_por,executor_id,atividade_em,solicitacao_id)
-                VALUES (?,clock_timestamp(),'INICIADO','CARGA',?,?,?,?,?,?,clock_timestamp(),?)
+                    solicitado_por,executor_id,atividade_em,solicitacao_id,processamento_pai_id)
+                VALUES (?,clock_timestamp(),'INICIADO','CARGA',?,?,?,?,?,?,clock_timestamp(),?,?)
                 """, id, contexto == null ? "MANUAL" : contexto.tipo(), rotina, fonte, categoria,
-                contexto == null ? null : contexto.usuario(), UUID.randomUUID(), contexto == null ? null : contexto.solicitacao());
+                contexto == null ? null : contexto.usuario(), UUID.randomUUID(), contexto == null || contexto.processamentoPai() != null ? null : contexto.solicitacao(),
+                contexto == null ? null : contexto.processamentoPai());
         } catch (SQLException e) {
             try (var stmt=controle.createStatement()) { stmt.execute("SELECT pg_advisory_unlock_all()"); }
             finally { controle.close(); }
@@ -62,14 +63,16 @@ public final class TentativaCarga implements AutoCloseable {
         }, 30, 30, TimeUnit.SECONDS);
     }
 
+    public UUID id() { return id; }
+
     public static TentativaCarga iniciar(DataSource banco, String rotina, String fonte, String categoria) throws SQLException {
         return new TentativaCarga(banco, rotina, fonte, categoria);
     }
 
     public void publicar(Connection destino, String tabela, UUID carga) throws SQLException {
         if (tabela != null) {
-            if (!java.util.Set.of("novo_estoque_carga","novo_estoque_custo_carga",
-                    "novo_forecast_demanda_carga").contains(tabela)) {
+            if (!java.util.Set.of("carga_estoque","carga_custo_medio",
+                    "carga_demanda").contains(tabela)) {
                 throw new IllegalArgumentException("Tabela de carga inválida");
             }
             executar(destino, "UPDATE " + tabela + " SET processamento_id=? WHERE id=?", id, carga);

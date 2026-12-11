@@ -11,15 +11,15 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="PRODUTOS_ATTEMPT_TEST_PASSWORD",matches=".+")
 class TentativaCargaPostgresTest {
     private final DriverManagerDataSource destino = new DriverManagerDataSource(
-        "jdbc:postgresql://127.0.0.1:5432/produto","app-etl-dev",System.getenv("PRODUTOS_ATTEMPT_TEST_PASSWORD"));
+        System.getenv().getOrDefault("PRODUTOS_TEST_DB_URL","jdbc:postgresql://127.0.0.1:5432/produto"),"app-etl-dev",System.getenv("PRODUTOS_ATTEMPT_TEST_PASSWORD"));
     private final JdbcTemplate banco=new JdbcTemplate(destino);
 
     @Test
     void registraFalhaMesmoComRollbackDaCarga() {
-        var antes=banco.queryForObject("SELECT id FROM novo_forecast_demanda_carga WHERE publicada",UUID.class);
+        var antes=banco.queryForObject("SELECT id FROM carga_demanda WHERE publicada",UUID.class);
         var falha=new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:1/produto?connectTimeout=1","x","");
         assertThrows(Exception.class,()->CarregarDemandaForecast.executarCarga(destino,falha));
-        assertEquals(antes,banco.queryForObject("SELECT id FROM novo_forecast_demanda_carga WHERE publicada",UUID.class));
+        assertEquals(antes,banco.queryForObject("SELECT id FROM carga_demanda WHERE publicada",UUID.class));
         assertEquals("FALHOU",banco.queryForObject("""
             SELECT status FROM processamento WHERE rotina='DEMANDA_UFX' ORDER BY iniciado_em DESC LIMIT 1
             """,String.class));
@@ -50,6 +50,8 @@ class TentativaCargaPostgresTest {
                 var processoAntigo=UUID.randomUUID();
                 var processoAtivo=UUID.randomUUID();
                 var cargaAntiga=UUID.randomUUID();
+                var paiAtivo=UUID.randomUUID();
+                var paiAntigo=UUID.randomUUID();
                 executar(c,"""
                     INSERT INTO processamento(id,iniciado_em,concluido_em,status,entidade,tipo_disparo,rotina)
                     VALUES (?,now()-interval '6 days',now()-interval '5 days','CONCLUIDO','CARGA','MANUAL','TESTE_RETENCAO')
@@ -58,45 +60,53 @@ class TentativaCargaPostgresTest {
                     INSERT INTO processamento(id,iniciado_em,concluido_em,status,entidade,tipo_disparo,rotina)
                     VALUES (?,now()-interval '6 days',now()-interval '5 days','CONCLUIDO','CARGA','MANUAL','TESTE_ATIVO')
                     """,processoAtivo);
+                for(var pai:java.util.List.of(paiAtivo,paiAntigo)) {
+                    executar(c,"""
+                        INSERT INTO processamento(id,iniciado_em,concluido_em,status,entidade,tipo_disparo,rotina)
+                        VALUES (?,now()-interval '6 days',now()-interval '5 days','CONCLUIDO','CARGA','MANUAL','TESTE_GERAL')
+                        """,pai);
+                }
+                executar(c,"UPDATE processamento SET processamento_pai_id=? WHERE id=?",paiAtivo,processoAtivo);
+                executar(c,"UPDATE processamento SET processamento_pai_id=? WHERE id=?",paiAntigo,processoAntigo);
                 executar(c,"""
-                    UPDATE novo_estoque_carga SET processamento_id=?,referencia_em=now()-interval '5 days',
+                    UPDATE carga_estoque SET processamento_id=?,referencia_em=now()-interval '5 days',
                         concluida_em=now()-interval '5 days' WHERE publicada AND fonte='UFX' AND categoria='INTERNO'
                     """,processoAtivo);
                 executar(c,"""
-                    INSERT INTO novo_estoque_carga(id,fonte,categoria,referencia_em,concluida_em,processamento_id)
+                    INSERT INTO carga_estoque(id,fonte,categoria,referencia_em,concluida_em,processamento_id)
                     VALUES (?,'UFX','INTERNO',now()-interval '5 days',now()-interval '5 days',?)
                     """,cargaAntiga,processoAntigo);
                 executar(c,"""
-                    INSERT INTO novo_estoque_lote(carga_id,fonte,codigo_empresa,codigo_produto,codigo_interno)
+                    INSERT INTO lote_estoque(carga_id,fonte,codigo_empresa,codigo_produto,codigo_interno)
                     VALUES (?,'UFX','01','TESTE_RETENCAO','TESTE')
                     """,cargaAntiga);
                 executar(c,"""
-                    INSERT INTO novo_estoque_posicao(carga_id,fonte,codigo_empresa,codigo_produto,lote_id,quantidade)
+                    INSERT INTO posicao_estoque(carga_id,fonte,codigo_empresa,codigo_produto,lote_id,quantidade)
                     SELECT carga_id,fonte,codigo_empresa,codigo_produto,id,1
-                    FROM novo_estoque_lote WHERE carga_id=?
+                    FROM lote_estoque WHERE carga_id=?
                     """,cargaAntiga);
                 var custo=UUID.randomUUID();
                 var demanda=UUID.randomUUID();
                 var anvisa=UUID.randomUUID();
                 executar(c,"""
-                    INSERT INTO novo_estoque_custo_carga(id,fonte,referencia_em,processamento_id)
+                    INSERT INTO carga_custo_medio(id,fonte,referencia_em,processamento_id)
                     VALUES (?,'UFX',now()-interval '5 days',?)
                     """,custo,processoAntigo);
                 executar(c,"""
-                    INSERT INTO novo_estoque_custo_medio(carga_id,fonte,codigo_empresa,codigo_produto,custo_unitario)
+                    INSERT INTO custo_medio_produto(carga_id,fonte,codigo_empresa,codigo_produto,custo_unitario)
                     VALUES (?,'UFX','01','TESTE',1)
                     """,custo);
                 executar(c,"""
-                    INSERT INTO novo_forecast_demanda_carga(id,data_referencia,processamento_id)
+                    INSERT INTO carga_demanda(id,data_referencia,processamento_id)
                     VALUES (?,current_date-5,?)
                     """,demanda,processoAntigo);
                 executar(c,"""
-                    INSERT INTO novo_forecast_demanda(carga_id,fonte,codigo_empresa,codigo_produto,cod_ibge,
+                    INSERT INTO demanda_produto(carga_id,fonte,codigo_empresa,codigo_produto,cod_ibge,
                         consumo_bloco_1,consumo_bloco_2,consumo_bloco_3,quantidade_orcamentos_aprovados)
                     VALUES (?,'UFX','01','TESTE','3550308',1,1,1,1)
                     """,demanda);
                 executar(c,"""
-                    INSERT INTO novo_forecast_aprovado_dia(carga_id,codigo_empresa,codigo_produto,cod_ibge,data_prevista,quantidade)
+                    INSERT INTO demanda_aprovada_dia(carga_id,codigo_empresa,codigo_produto,cod_ibge,data_prevista,quantidade)
                     VALUES (?,'01','TESTE','3550308',current_date,1)
                     """,demanda);
                 executar(c,"""
@@ -108,33 +118,35 @@ class TentativaCargaPostgresTest {
                     INSERT INTO anvisa_modelo(carga_id,numero_registro_cadastro,modelo_ordem,ds_modelo_produto_medico)
                     VALUES (?,'TESTE',1,'TESTE')
                     """,anvisa);
-                executar(c,"UPDATE novo_estoque_custo_carga SET processamento_id=? WHERE publicada",processoAtivo);
-                executar(c,"UPDATE novo_forecast_demanda_carga SET processamento_id=? WHERE publicada",processoAtivo);
+                executar(c,"UPDATE carga_custo_medio SET processamento_id=? WHERE publicada",processoAtivo);
+                executar(c,"UPDATE carga_demanda SET processamento_id=? WHERE publicada",processoAtivo);
                 executar(c,"UPDATE anvisa_carga SET processamento_id=? WHERE ativa",processoAtivo);
                 executar(c,"SELECT limpar_historico_cargas()");
-                assertEquals(0,total(c,"SELECT count(*) FROM novo_estoque_custo_carga WHERE id=?",custo));
-                assertEquals(0,total(c,"SELECT count(*) FROM novo_estoque_custo_medio WHERE carga_id=?",custo));
-                assertEquals(0,total(c,"SELECT count(*) FROM novo_forecast_demanda_carga WHERE id=?",demanda));
-                assertEquals(0,total(c,"SELECT count(*) FROM novo_forecast_demanda WHERE carga_id=?",demanda));
-                assertEquals(0,total(c,"SELECT count(*) FROM novo_forecast_aprovado_dia WHERE carga_id=?",demanda));
+                assertEquals(0,total(c,"SELECT count(*) FROM carga_custo_medio WHERE id=?",custo));
+                assertEquals(0,total(c,"SELECT count(*) FROM custo_medio_produto WHERE carga_id=?",custo));
+                assertEquals(0,total(c,"SELECT count(*) FROM carga_demanda WHERE id=?",demanda));
+                assertEquals(0,total(c,"SELECT count(*) FROM demanda_produto WHERE carga_id=?",demanda));
+                assertEquals(0,total(c,"SELECT count(*) FROM demanda_aprovada_dia WHERE carga_id=?",demanda));
                 assertEquals(0,total(c,"SELECT count(*) FROM anvisa_carga WHERE id=?",anvisa));
                 assertEquals(0,total(c,"SELECT count(*) FROM anvisa_produto WHERE carga_id=?",anvisa));
                 assertEquals(0,total(c,"SELECT count(*) FROM anvisa_modelo WHERE carga_id=?",anvisa));
-                assertEquals(0,total(c,"SELECT count(*) FROM novo_estoque_carga WHERE id=?",cargaAntiga));
-                assertEquals(0,total(c,"SELECT count(*) FROM novo_estoque_posicao WHERE carga_id=?",cargaAntiga));
-                assertEquals(0,total(c,"SELECT count(*) FROM novo_estoque_lote WHERE carga_id=?",cargaAntiga));
+                assertEquals(0,total(c,"SELECT count(*) FROM carga_estoque WHERE id=?",cargaAntiga));
+                assertEquals(0,total(c,"SELECT count(*) FROM posicao_estoque WHERE carga_id=?",cargaAntiga));
+                assertEquals(0,total(c,"SELECT count(*) FROM lote_estoque WHERE carga_id=?",cargaAntiga));
                 assertEquals(0,total(c,"SELECT count(*) FROM processamento WHERE id=?",processoAntigo));
+                assertEquals(0,total(c,"SELECT count(*) FROM processamento WHERE id=?",paiAntigo));
+                assertEquals(1,total(c,"SELECT count(*) FROM processamento WHERE id=?",paiAtivo));
                 assertEquals(1,total(c,"SELECT count(*) FROM processamento WHERE id=?",processoAtivo));
-                assertEquals(1,total(c,"SELECT count(*) FROM novo_estoque_carga WHERE processamento_id=? AND publicada",processoAtivo));
+                assertEquals(1,total(c,"SELECT count(*) FROM carga_estoque WHERE processamento_id=? AND publicada",processoAtivo));
             } finally { c.rollback(); }
         }
     }
 
     @Test
     void executaSolicitacaoManualUmaVezERegistraFalha() {
-        var schedule=banco.queryForObject("SELECT id FROM config_schedule WHERE job='DEMANDA_UFX'",UUID.class);
+        var schedule=banco.queryForObject("SELECT id FROM agendamento_rotina WHERE job='DEMANDA'",UUID.class);
         var pedido=UUID.randomUUID();
-        banco.update("INSERT INTO schedule_solicitacao(id,schedule_id) VALUES (?,?)",pedido,schedule);
+        banco.update("INSERT INTO agendamento_solicitacao(id,agendamento_id) VALUES (?,?)",pedido,schedule);
         try {
             var indisponivel=new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:1/produto?connectTimeout=1","x","");
             var cargas=new AgendamentoForecastV2(destino,indisponivel,indisponivel,
@@ -148,12 +160,13 @@ class TentativaCargaPostgresTest {
             var executor=new com.medic.etl.config.schedule.ExecucaoRotinaService(destino,banco,Runnable::run,provider);
             executor.consumirSolicitacoes();
             executor.consumirSolicitacoes();
-            assertEquals("FALHOU",banco.queryForObject("SELECT status FROM schedule_solicitacao WHERE id=?",String.class,pedido));
+            assertEquals("FALHOU",banco.queryForObject("SELECT status FROM agendamento_solicitacao WHERE id=?",String.class,pedido));
             assertEquals(1,banco.queryForObject("SELECT count(*) FROM processamento WHERE solicitacao_id=?",Integer.class,pedido));
             assertEquals("MANUAL",banco.queryForObject("SELECT tipo_disparo FROM processamento WHERE solicitacao_id=?",String.class,pedido));
         } finally {
+            banco.update("DELETE FROM processamento WHERE processamento_pai_id IN (SELECT id FROM processamento WHERE solicitacao_id=?)",pedido);
             banco.update("DELETE FROM processamento WHERE solicitacao_id=?",pedido);
-            banco.update("DELETE FROM schedule_solicitacao WHERE id=?",pedido);
+            banco.update("DELETE FROM agendamento_solicitacao WHERE id=?",pedido);
         }
     }
 

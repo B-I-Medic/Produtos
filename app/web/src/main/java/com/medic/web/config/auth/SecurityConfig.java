@@ -99,7 +99,7 @@ public class SecurityConfig implements WebFluxConfigurer {
                                 ).access(hasRole("USER", roleHierarchy))
                                 .pathMatchers(HttpMethod.POST, "/schedule/*/executar")
                                 .access(hasRole("ADMIN", roleHierarchy))
-                                .pathMatchers(HttpMethod.GET, "/schedule/*/processamentos", "/schedule/solicitacoes/*", "/schedule/execucoes")
+                                .pathMatchers(HttpMethod.GET, "/schedule/*/processamentos", "/schedule/processamentos/*/origens", "/schedule/solicitacoes/*", "/schedule/execucoes")
                                 .access(hasRole("USER", roleHierarchy))
                                 .pathMatchers("/usuario/save",
                                         "/usuario/update",

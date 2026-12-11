@@ -1,19 +1,18 @@
 package com.medic.etl.service.forecast;
 
-import lombok.extern.slf4j.Slf4j;
+import com.medic.etl.model.schedule.ScheduleJob;
+import com.medic.etl.service.schedule.job.Job;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import com.medic.etl.model.schedule.ScheduleJob;
-import com.medic.etl.service.schedule.job.Job;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 
-@Slf4j
 @Component
 @ConditionalOnProperty(name = "etl.forecast-v2.enabled", havingValue = "true", matchIfMissing = true)
 public class AgendamentoForecastV2 {
@@ -32,28 +31,72 @@ public class AgendamentoForecastV2 {
         this.ambiente = ambiente;
     }
 
+    private record Rotina(ScheduleJob job, List<String> fontes, String categoria) {}
+
     public List<Job> jobs() {
-        return java.util.Arrays.stream(ScheduleJob.values())
-            .filter(job -> job.name().startsWith("PRODUTOS_") || job.name().startsWith("CUSTOS_")
-                || job.name().startsWith("ESTOQUE_") || job.name().equals("DEMANDA_UFX"))
-            .map(job -> (Job) new Job() {
-                public ScheduleJob getJob() { return job; }
-                public void run() {
-                    var partes = job.name().split("_", 3);
-                    var fonte = partes[1];
+        return List.of(
+            new Rotina(ScheduleJob.PRODUTOS, List.of("UFX", "S00", "IND"), null),
+            new Rotina(ScheduleJob.CUSTOS, List.of("UFX", "S00", "IND"), null),
+            new Rotina(ScheduleJob.ESTOQUE_INTERNO, List.of("UFX", "S00", "IND"), "INTERNO"),
+            new Rotina(ScheduleJob.ESTOQUE_SEGREGADO, List.of("UFX", "S00"), "SEGREGADO"),
+            new Rotina(ScheduleJob.ESTOQUE_VP, List.of("UFX"), "VP"),
+            new Rotina(ScheduleJob.ESTOQUE_ARMAZENADO, List.of("S00"), "ARMAZENADO"),
+            new Rotina(ScheduleJob.DEMANDA, List.of("UFX"), null)
+        ).stream().map(rotina -> (Job) new Job() {
+            @Override
+            public ScheduleJob getJob() { return rotina.job(); }
+
+            @Override
+            public void run() { executarGrupo(rotina); }
+        }).toList();
+    }
+
+    private void executarGrupo(Rotina rotina) {
+        var contexto = DisparoCarga.atual();
+        try (var tentativa = TentativaCarga.iniciar(destino, rotina.job().name(), null, rotina.categoria())) {
+            DisparoCarga.definir(contexto == null ? "MANUAL" : contexto.tipo(),
+                contexto == null ? null : contexto.usuario(),
+                contexto == null ? null : contexto.solicitacao(), tentativa.id());
+            try {
+                var falhas = new ArrayList<Exception>();
+                for (var fonte : rotina.fontes()) {
                     try {
-                        switch (partes[0]) {
-                            case "PRODUTOS" -> CarregarCadastroProduto.executarCarga(destino, origem(fonte), fonte);
-                            case "CUSTOS" -> CarregarCustoMedio.executarCarga(destino, origem(fonte), fonte);
-                            case "ESTOQUE" -> CarregarPosicaoEstoque.executarCarga(destino, origem(fonte), fonte+"_"+partes[2]);
-                            case "DEMANDA" -> CarregarDemandaForecast.executarCarga(destino, origem(fonte));
-                            default -> throw new IllegalArgumentException("Rotina inválida");
-                        }
-                    } catch (Exception e) {
-                        throw new IllegalStateException("Falha na rotina " + job, e);
+                        executarOrigem(rotina, fonte);
+                    } catch (Exception falha) {
+                        falhas.add(falha);
                     }
                 }
-            }).toList();
+                if (!falhas.isEmpty()) {
+                    var erro = new IllegalStateException("Uma ou mais origens falharam na rotina " + rotina.job());
+                    falhas.forEach(erro::addSuppressed);
+                    throw erro;
+                }
+                try (var conexao = destino.getConnection()) {
+                    conexao.setAutoCommit(false);
+                    tentativa.publicar(conexao, null, null);
+                    conexao.commit();
+                    tentativa.confirmar();
+                }
+            } catch (Exception falha) {
+                tentativa.falhar(falha);
+                throw falha;
+            } finally {
+                if (contexto == null) DisparoCarga.limpar();
+                else DisparoCarga.definir(contexto.tipo(), contexto.usuario(), contexto.solicitacao(),
+                    contexto.processamentoPai());
+            }
+        } catch (Exception falha) {
+            throw new IllegalStateException("Falha na rotina " + rotina.job(), falha);
+        }
+    }
+
+    private void executarOrigem(Rotina rotina, String fonte) throws Exception {
+        switch (rotina.job()) {
+            case PRODUTOS -> CarregarCadastroProduto.executarCarga(destino, origem(fonte), fonte);
+            case CUSTOS -> CarregarCustoMedio.executarCarga(destino, origem(fonte), fonte);
+            case DEMANDA -> CarregarDemandaForecast.executarCarga(destino, origem(fonte));
+            default -> CarregarPosicaoEstoque.executarCarga(destino, origem(fonte), fonte + "_" + rotina.categoria());
+        }
     }
 
     private DataSource origem(String fonte) {
@@ -69,13 +112,13 @@ public class AgendamentoForecastV2 {
                     return new DriverManagerDataSource(url, ambiente.getRequiredProperty("MYSQL_IND_USER"),
                         ambiente.getRequiredProperty("MYSQL_IND_PASSWORD")).getConnection();
                 }
+
                 @Override
-                public java.sql.Connection getConnection(String usuario,String senha) throws java.sql.SQLException {
+                public java.sql.Connection getConnection(String usuario, String senha) throws java.sql.SQLException {
                     return getConnection();
                 }
             };
             default -> throw new IllegalArgumentException("Fonte desconhecida: " + fonte);
         };
     }
-
 }

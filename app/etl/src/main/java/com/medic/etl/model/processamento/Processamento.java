@@ -35,6 +35,8 @@ public class Processamento {
     @Column(nullable = false)
     private ProcessamentoDisparo tipoDisparo;
 
+    private UUID processamentoPaiId;
+
     private String rotina = "ANVISA";
     private String fonte;
     private String categoria;
