@@ -95,6 +95,55 @@ class RealocacaoFlowTest {
         assertEquals(List.of("Descrição"),repository.destino(key("P1","UN")).block().descricoes());
     }
 
+    private Map<String,Object> savedPositionRow(long id, Posicao position) {
+        var key=position.chave();
+        var row=new HashMap<String,Object>();
+        row.put("id",id);
+        row.put("codigo_ibge",key.codigoIbge());
+        row.put("cnpj",key.cnpj());
+        row.put("codigo_produto",key.codigoProduto());
+        row.put("anvisa",key.anvisa());
+        row.put("unidade",key.unidade());
+        row.put("empresa",position.empresa());
+        row.put("municipio",position.municipio());
+        row.put("descricoes",position.descricoes()==null?null:position.descricoes().toArray(String[]::new));
+        row.put("estoque",position.estoque());
+        row.put("demanda",position.demanda());
+        row.put("necessidade",position.necessidade());
+        return row;
+    }
+
+    @Test void abrirRemontaLinhasEPosicoesDoModeloRelacional() {
+        var db=new ReactiveDatabaseStub();
+        var user=TestDataFactory.usuarioModel();
+        var id=UUID.randomUUID();
+        var source=position("P1","UN","10","5");
+        var target=position("P2","UN","0","-2");
+        db.row(new HashMap<>(Map.of("id",id,"nome","Relatório","criado_em",OffsetDateTime.now(),
+            "autor_id",user.getId(),"autor_nome",user.getNome())));
+        db.rowsForStatement("FROM relatorio_realocacao_posicao",List.of(
+            savedPositionRow(11,source),savedPositionRow(22,target)));
+        db.rowsForStatement("FROM relatorio_realocacao_linha",List.of(Map.of(
+            "origem_posicao_id",11L,"destino_posicao_id",22L,"quantidade",new BigDecimal("2"),
+            "disponibilidade",Disponibilidade.COM_ESTOQUE.name())));
+        db.rowsForStatement("FROM relatorio_realocacao_saldo",List.of(
+            Map.of("posicao_id",11L,"papel","ORIGEM","quantidade_planejada",new BigDecimal("2"),
+                "quantidade_restante",new BigDecimal("8"),"necessidade_simulada",new BigDecimal("5")),
+            Map.of("posicao_id",22L,"papel","DESTINO","quantidade_planejada",new BigDecimal("2"),
+                "quantidade_restante",new BigDecimal("2"),"necessidade_simulada",BigDecimal.ZERO)));
+
+        var report=new RealocacaoRelatorioRepository(db.client).abrir(user.getId(),id).block();
+
+        assertNotNull(report);
+        assertEquals(id,report.resumo().id());
+        assertEquals(1,report.simulacao().linhas().size());
+        assertEquals(source,report.simulacao().linhas().getFirst().origem());
+        assertEquals(target,report.simulacao().linhas().getFirst().destino());
+        assertEquals(new BigDecimal("2"),report.simulacao().linhas().getFirst().quantidade());
+        assertEquals(new BigDecimal("8"),report.simulacao().origens().getFirst().quantidadeRestante());
+        assertEquals(BigDecimal.ZERO,report.simulacao().destinos().getFirst().necessidadeSimulada());
+    }
+
     @Test void relatoriosESuasRotasSempreUsamOAutorAutenticado() {
         var db=new ReactiveDatabaseStub();
         var user=TestDataFactory.usuarioModel();
