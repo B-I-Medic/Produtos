@@ -16,7 +16,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "config_schedule")
+@Table(name = "agendamento_rotina")
 public class ScheduleModel implements Serializable {
 
     @Serial

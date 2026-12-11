@@ -23,19 +23,19 @@ class AgendamentoForecastV2PostgresTest {
         new AgendamentoForecastV2(destino, ufx, s00, new StandardEnvironment(), Runnable::run).jobs().forEach(com.medic.etl.service.schedule.job.Job::run);
 
         assertEquals(7, banco.queryForObject("""
-            SELECT count(*) FROM novo_estoque_carga WHERE publicada AND concluida_em >= ?
+            SELECT count(*) FROM carga_estoque WHERE publicada AND concluida_em >= ?
             """, Integer.class, antes));
         assertEquals(1, banco.queryForObject("""
-            SELECT count(*) FROM novo_forecast_demanda_carga WHERE publicada AND concluida_em >= ?
+            SELECT count(*) FROM carga_demanda WHERE publicada AND concluida_em >= ?
             """, Integer.class, antes));
         assertEquals(3, banco.queryForObject("""
-            SELECT count(*) FROM novo_estoque_custo_carga WHERE publicada AND referencia_em >= ?
+            SELECT count(*) FROM carga_custo_medio WHERE publicada AND referencia_em >= ?
             """, Integer.class, antes));
         assertEquals(3, banco.queryForObject("""
-            SELECT count(DISTINCT fonte) FROM novo_estoque_produto WHERE ativo AND atualizado_em >= ?
+            SELECT count(DISTINCT fonte) FROM produto WHERE ativo AND atualizado_em >= ?
             """, Integer.class, antes));
 
-        String publicada = "SELECT id FROM novo_forecast_demanda_carga WHERE publicada";
+        String publicada = "SELECT id FROM carga_demanda WHERE publicada";
         var id = banco.queryForObject(publicada, UUID.class);
         var indisponivel = new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:1/produto?connectTimeout=1", "invalido", "");
         assertThrows(java.sql.SQLException.class, () -> CarregarDemandaForecast.executarCarga(destino, indisponivel));

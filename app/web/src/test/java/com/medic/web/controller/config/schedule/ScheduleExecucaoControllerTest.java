@@ -13,11 +13,13 @@ class ScheduleExecucaoControllerTest {
         var controller=new ScheduleExecucaoController(db.client);
         var user=TestDataFactory.usuarioModel();
         var id=UUID.randomUUID();
-        db.row(Map.of("id",id,"job","DEMANDA_UFX"));
+        db.row(Map.of("id",id,"job","DEMANDA"));
         assertEquals(id,controller.executar(UUID.randomUUID(),user).block().get("id"));
         assertEquals(user.getId(),db.bindings.get("usuario"));
-        assertEquals("DEMANDA_UFX",db.bindings.get("rotina"));
+        assertEquals("DEMANDA",db.bindings.get("rotina"));
         assertEquals(id,controller.solicitacao(id).block().get("id"));
+        assertEquals(1,controller.origens(id).collectList().block().size());
+        assertEquals(id,db.bindings.get("id"));
         db.data.clear();
         assertThrows(ResponseStatusException.class,()->controller.executar(id,user).block());
         assertThrows(ResponseStatusException.class,()->controller.solicitacao(id).block());
@@ -33,6 +35,7 @@ class ScheduleExecucaoControllerTest {
         assertEquals(2L,controller.historico(id,1,20,"inicio","DESC").block().get("quantidadePaginas"));
         assertTrue(db.statements.getFirst().contains("ORDER BY iniciado_em DESC"));
         assertEquals(21L,controller.historico(id,1,20,null,null).block().get("quantidadeRegistros"));
+        assertTrue(db.sql().contains("processamento_pai_id IS NULL"));
         for(int size:List.of(0,101)) assertThrows(ResponseStatusException.class,()->controller.historico(id,1,size,null,null).block());
         assertThrows(ResponseStatusException.class,()->controller.historico(id,0,20,null,null).block());
         assertThrows(ResponseStatusException.class,()->controller.historico(id,1,20,"inicio",null).block());

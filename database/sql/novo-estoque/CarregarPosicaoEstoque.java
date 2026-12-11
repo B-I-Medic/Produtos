@@ -47,7 +47,7 @@ class CarregarPosicaoEstoque {
         """;
 
     private static final String LOTES = """
-        INSERT INTO novo_estoque_lote (
+        INSERT INTO lote_estoque (
             carga_id, fonte, codigo_empresa, codigo_produto, codigo_interno, codigo_fabricante, validade
         )
         SELECT ?, ?, l.empresa, l.produto, l.lote_interno, l.lote_fabricante, l.validade
@@ -59,19 +59,19 @@ class CarregarPosicaoEstoque {
         """;
 
     private static final String PUBLICAR_POSICOES = """
-        INSERT INTO novo_estoque_posicao (
+        INSERT INTO posicao_estoque (
             carga_id, fonte, codigo_empresa, codigo_produto, cod_ibge, lote_id,
             codigo_local_segregado, numero_vale, quantidade
         )
         SELECT c.id, c.fonte, s.empresa, s.produto, coalesce(s.cod_ibge, local.cod_ibge), l.id,
                s.local_segregado, s.numero_vale, s.quantidade
         FROM saldos s
-        JOIN novo_estoque_carga c ON c.id = ?
-        LEFT JOIN novo_estoque_empresa_origem e ON e.fonte = c.fonte AND e.codigo_empresa = s.empresa
-        LEFT JOIN novo_estoque_empresa local ON local.cnpj =
+        JOIN carga_estoque c ON c.id = ?
+        LEFT JOIN empresa_origem e ON e.fonte = c.fonte AND e.codigo_empresa = s.empresa
+        LEFT JOIN empresa local ON local.cnpj =
             CASE WHEN c.categoria = 'ARMAZENADO' THEN e.cnpj_unidade
                  WHEN c.categoria = 'INTERNO' THEN e.cnpj_titular END
-        LEFT JOIN novo_estoque_lote l ON l.carga_id = c.id
+        LEFT JOIN lote_estoque l ON l.carga_id = c.id
             AND l.codigo_empresa = s.empresa AND l.codigo_produto = s.produto
             AND l.codigo_interno IS NOT DISTINCT FROM s.lote_interno
             AND l.codigo_fabricante IS NOT DISTINCT FROM s.lote_fabricante
@@ -106,19 +106,19 @@ class CarregarPosicaoEstoque {
                 }
                 if (!restaurar) {
                     carregar(destino, carga, extracao);
-                    executar(destino, "UPDATE novo_estoque_carga SET concluida_em = clock_timestamp() WHERE id = ?", carga);
+                    executar(destino, "UPDATE carga_estoque SET concluida_em = clock_timestamp() WHERE id = ?", carga);
                 }
                 executar(destino, """
-                    UPDATE novo_estoque_carga SET publicada = false
+                    UPDATE carga_estoque SET publicada = false
                     WHERE fonte = ? AND categoria = ? AND publicada
                     """, extracao.fonte(), extracao.categoria());
                 if (executar(destino, """
-                    UPDATE novo_estoque_carga SET publicada = true
+                    UPDATE carga_estoque SET publicada = true
                     WHERE id = ? AND fonte = ? AND categoria = ?
                     """, carga, extracao.fonte(), extracao.categoria()) != 1) {
                     throw new SQLException("Carga inexistente para a fonte e categoria: " + carga);
                 }
-                tentativa.publicar(destino, "novo_estoque_carga", carga);
+                tentativa.publicar(destino, "carga_estoque", carga);
                 destino.commit();
                 tentativa.confirmar();
                 System.out.printf("Carga %s %s publicada: %s%n", extracao.fonte(), extracao.categoria(), carga);
@@ -151,7 +151,7 @@ class CarregarPosicaoEstoque {
         }
         executar(destino, POSICOES);
         executar(destino, """
-            INSERT INTO novo_estoque_carga (id, fonte, categoria, referencia_em)
+            INSERT INTO carga_estoque (id, fonte, categoria, referencia_em)
             VALUES (?, ?, ?, now())
             """, carga, extracao.fonte(), extracao.categoria());
         var lotes = executar(destino, LOTES, carga, extracao.fonte());
@@ -302,8 +302,8 @@ final class TentativaCarga implements AutoCloseable {
 
     public void publicar(Connection destino, String tabela, UUID carga) throws SQLException {
         if (tabela != null) {
-            if (!java.util.Set.of("novo_estoque_carga","novo_estoque_custo_carga",
-                    "novo_forecast_demanda_carga").contains(tabela)) {
+            if (!java.util.Set.of("carga_estoque","carga_custo_medio",
+                    "carga_demanda").contains(tabela)) {
                 throw new IllegalArgumentException("Tabela de carga inválida");
             }
             executar(destino, "UPDATE " + tabela + " SET processamento_id=? WHERE id=?", id, carga);

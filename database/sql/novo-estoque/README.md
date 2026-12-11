@@ -1,6 +1,6 @@
 # Operação do Forecast v2
 
-O módulo ETL usa o cron individual de cada rotina em config_schedule. O horário inicial é às 7h e às 12h todos os dias, no fuso de São Paulo. As cargas são independentes e publicam o resultado em uma transação. Em caso de falha, a versão publicada daquela carga é preservada.
+O módulo ETL usa um cron por tipo de rotina em agendamento_rotina, compartilhado entre todas as fontes aplicáveis. O horário inicial é às 7h e às 12h todos os dias, no fuso de São Paulo. As cargas são independentes e publicam o resultado em uma transação. Em caso de falha, a versão publicada daquela carga é preservada.
 
 O ETL usa as conexões existentes de UFX, S00 e PostgreSQL. Para a IND, configure MYSQL_IND_HOST, MYSQL_IND_PORT, MYSQL_IND_DATABASE, MYSQL_IND_USER e MYSQL_IND_PASSWORD no ambiente do serviço. Para suspender o agendamento v2, configure ETL_FORECAST_V2_ENABLED=false.
 
@@ -16,7 +16,7 @@ Configure `PRODUTOS_ORIGEM_URL`, `PRODUTOS_ORIGEM_USUARIO` e `PRODUTOS_ORIGEM_SE
 java -cp "<driver-postgresql>;<driver-origem>" database/sql/novo-estoque/CarregarCadastroProduto.java UFX
 ```
 
-Use `UFX`, `S00` ou `IND` conforme as credenciais de origem. Cada execução lê a consulta completa da fonte. A carga é publicada em uma transação e os produtos que saíram do cadastro ficam inativos. A posição atual do cadastro pode ser conferida em `novo_estoque_produto` com `ativo = true`. Execute com um usuário de origem com acesso de leitura.
+Use `UFX`, `S00` ou `IND` conforme as credenciais de origem. Cada execução lê a consulta completa da fonte. A carga é publicada em uma transação e os produtos que saíram do cadastro ficam inativos. A posição atual do cadastro pode ser conferida em `produto` com `ativo = true`. Execute com um usuário de origem com acesso de leitura.
 
 ## Carga manual de posições de estoque
 
@@ -35,7 +35,7 @@ Cada execução publica a posição da fonte e categoria selecionadas. Para S00 
 
 A opção `S00_INTERNO` carrega o estoque próprio das unidades `01`, `21`, `41`, `61` e `99`. Cada unidade é titular da sua posição interna, com município do próprio estabelecimento. A unidade administrativa `99` participa apenas desta opção.
 
-Após aplicar a V38, consulte `novo_estoque_posicao_atual`. Para o segregado UFX, a view resolve o município pelo vínculo ativo do catálogo no momento da leitura. Uma alteração no catálogo aparece sem recarregar o saldo, e posições sem município continuam visíveis. Consulte o cadastro de produto pela fonte, empresa e código, permitindo posições cujo cadastro de origem esteja ausente.
+Após aplicar a V38, consulte `vw_estoque_posicao_atual`. Para o segregado UFX, a view resolve o município pelo vínculo ativo do catálogo no momento da leitura. Uma alteração no catálogo aparece sem recarregar o saldo, e posições sem município continuam visíveis. Consulte o cadastro de produto pela fonte, empresa e código, permitindo posições cujo cadastro de origem esteja ausente.
 
 Use a V39 com esta versão do carregador. A opção `UFX_VP` executa dois SQLs e publica ambos em uma transação. O município vem do cliente vinculado ao vale. O número do vale fica na tabela de posições para conferência interna.
 
@@ -51,13 +51,13 @@ Depois de aplicar a V40, use as mesmas variáveis de conexão. Execute uma carga
 java -cp "<driver-postgresql>;<driver-origem>" database/sql/novo-estoque/CarregarCustoMedio.java UFX
 ```
 
-Consulte `novo_estoque_posicao_valorada_atual` para ver a posição com o custo da carga publicada. O saldo armazenado na S00 usa o custo UFX ou IND do titular. O estoque próprio da Surgilog usa o custo da sua unidade S00. Um custo ausente aparece como `NULL`; um custo de origem igual a zero permanece zero.
+Consulte `vw_estoque_posicao_valorada_atual` para ver a posição com o custo da carga publicada. O saldo armazenado na S00 usa o custo UFX ou IND do titular. O estoque próprio da Surgilog usa o custo da sua unidade S00. Um custo ausente aparece como `NULL`; um custo de origem igual a zero permanece zero.
 
 O histórico guarda os valores por identificador e data da carga. A view de posição valorada informa também `custo_carga_id`. Para republicar a carga de custo anterior, acrescente `restaurar <id-da-carga>` ao comando da fonte.
 
 ## Conferência do estoque consolidado
 
-A V41 cria `novo_estoque_detalhe_atual` para consultar a posição por lote e origem e `novo_estoque_consolidado_atual` para consultar os totais por município, titular, categoria, código de produto, Anvisa e unidade de estoque.
+A V41 cria `vw_estoque_detalhe_atual` para consultar a posição por lote e origem e `vw_estoque_consolidado_atual` para consultar os totais por município, titular, categoria, código de produto, Anvisa e unidade de estoque.
 
 O detalhe usa o cadastro da fonte e empresa da posição. Nos totais, as descrições encontradas ficam em `descricoes_produto`. O saldo segregado sem vínculo aparece com município nulo. `valor_estoque_com_custo` soma as posições com custo conhecido, e `posicoes_sem_custo` indica quantas ficaram sem valor calculado.
 
@@ -93,6 +93,8 @@ Os três endpoints aceitam os filtros globais `municipio` (IBGE), `anvisa` e `co
 
 A partir da V46, o forecast considera apenas estoque e demanda do tipo `1` no cadastro da respectiva origem. Na UFX/S00, o tipo corresponde a Implantes e Descartáveis. Na IND, o tipo `1` é Produto Acabado.
 
+A partir da V56, o Forecast exclui o estoque interno da Renova (`IND/01`) e da Medfactor (`IND/10`), pois esses saldos não atendem diretamente às demandas de cirurgias. Eles continuam disponíveis na posição geral de estoque.
+
 Reenvie os filtros globais em cada expansão. Os retornos incluem `estoqueTotal`, `demanda` e `necessidade`. A necessidade é um saldo com sinal, calculado como estoque total menos demanda.
 
 ## API de realocação
@@ -112,7 +114,7 @@ O token retornado pela busca identifica a origem, o destino e os saldos daquela 
 
 As migrations V53 e V54 registram tentativas em processamento, inclusive falhas que desfazem a importação. Cargas anteriores podem ter processamento_id vazio.
 
-Cada rotina tem cron próprio em config_schedule. O ETL reavalia os crons a cada 15 segundos, no fuso America/Sao_Paulo. A configuração inicial é 7h e 12h diariamente para as cargas e o catálogo, e 7h de segunda a sexta para a limpeza. Falhas aguardam o próximo cron. Disparos manuais são consultados a cada 5 segundos.
+Cada rotina tem cron próprio em agendamento_rotina. O ETL reavalia os crons a cada 15 segundos, no fuso America/Sao_Paulo. A configuração inicial é 7h e 12h diariamente para as cargas e o catálogo, e 7h de segunda a sexta para a limpeza. Falhas aguardam o próximo cron. Disparos manuais são consultados a cada 5 segundos.
 
 GET /schedule/execucoes apresenta a última tentativa, último sucesso, duração e próxima execução. GET /schedule/{id}/processamentos apresenta o histórico paginado. Para ordenar, envie ordenarPor=inicio|fim|status junto com direcaoOrdenacao=ASC|DESC. USER, MASTER e ADMIN podem consultar.
 
@@ -121,3 +123,20 @@ ADMIN pode chamar POST /schedule/{id}/executar. A resposta 202 contém o ID da s
 A limpeza remove tentativas encerradas e cargas inativas há mais de 3 dias. Toda carga ativa preserva seu processamento e seus dados, independentemente da idade. A exclusão da carga inativa remove seus dados e o processamento elegível na mesma transação. A Anvisa conserva suas cargas anteriores até essa limpeza.
 
 Tentativas interrompidas são verificadas a cada minuto. A recuperação exige atividade vencida há 2 minutos e confirmação de que a trava PostgreSQL foi liberada. A mesma rotina tem proteção contra concorrência entre instâncias e cargas manuais.
+
+
+# Rotinas unificadas por tipo
+
+A V55 consolida os agendamentos em PRODUTOS, CUSTOS, ESTOQUE_INTERNO, ESTOQUE_SEGREGADO, ESTOQUE_VP, ESTOQUE_ARMAZENADO e DEMANDA. A sincronização do catálogo e a limpeza mantêm seus agendamentos próprios, totalizando nove rotinas.
+
+Produtos, custos e estoque interno abrangem UFX, S00 e IND. Segregado abrange UFX e S00. VP e demanda usam UFX, e armazenado usa S00. O cron e a ativação de UFX têm prioridade na migração dos tipos compartilhados. Armazenado usa a configuração S00. As demais configurações são usadas quando a prioritária está ausente.
+
+Cada execução possui um processamento geral e tentativas filhas por origem. Uma falha de origem permite executar as demais fontes e encerra o processamento geral com falha. As fontes bem-sucedidas publicam seus próprios dados. A solicitação manual fica vinculada somente ao processamento geral.
+
+As rotas de cron, ativação, execução manual e histórico continuam com os mesmos caminhos. O campo job passa a usar os nomes unificados. GET /schedule/processamentos/{id}/origens apresenta os detalhes de cada fonte. A retenção preserva também o processamento geral quando uma carga ativa referencia uma de suas tentativas filhas.
+
+## Nomes finais das estruturas (V57)
+
+Cadastro e origem: `empresa`, `empresa_origem`, `produto`. Estoque e custos: `carga_estoque`, `lote_estoque`, `posicao_estoque`, `carga_custo_medio`, `custo_medio_produto`. Demanda e realocação: `carga_demanda`, `demanda_produto`, `demanda_aprovada_dia`, `relatorio_realocacao`. Catálogo segregado e agendamentos: `catalogo_estoque_segregado`, `agendamento_rotina`, `agendamento_solicitacao`.
+
+As consultas consolidadas usam nomes `vw_*`, como `vw_estoque_posicao_atual`, `vw_estoque_detalhe_atual` e `vw_forecast_produto_atual`. A V57 renomeia objetos sem recriar ou apagar dados e também atualiza índices, constraints, sequências e a rotina de limpeza.

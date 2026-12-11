@@ -31,14 +31,14 @@ class LoadSchedulerTest {
     @Test void cronDisparaSomenteOcorrenciasDevidasEAtivas() throws Exception {
         for(var active:List.of(true,false)) for(var due:List.of(true,false)) {
             var fixture=new JdbcLoadFixture();fixture.activeSchedule=active;fixture.due=due;
-            var job=job(ScheduleJob.DEMANDA_UFX);
+            var job=job(ScheduleJob.DEMANDA);
             var service=service(fixture,job,Runnable::run);
             service.verificarAgendamentos();
             verify(job,times(active && due ? 1:0)).run();
             assertNull(DisparoCarga.atual());
         }
         var fixture=new JdbcLoadFixture();
-        service(fixture,job(ScheduleJob.DEMANDA_UFX),Runnable::run).verificarAgendamentos();
+        service(fixture,job(ScheduleJob.DEMANDA),Runnable::run).verificarAgendamentos();
     }
 
     @Test void rotinasDiretasRegistramSucessoEFalha() throws Exception {
@@ -59,13 +59,13 @@ class LoadSchedulerTest {
         when(db.query(anyString(),any(RowMapper.class))).thenAnswer(i-> {
             var rs=mock(java.sql.ResultSet.class);
             when(rs.getObject("id",UUID.class)).thenReturn(pending);
-            when(rs.getObject("schedule_id",UUID.class)).thenReturn(schedule);
+            when(rs.getObject("agendamento_id",UUID.class)).thenReturn(schedule);
             when(rs.getObject("solicitado_por",UUID.class)).thenReturn(user);
             return List.of(((RowMapper)i.getArgument(1)).mapRow(rs,0));
         });
         when(db.queryForObject(anyString(),eq(String.class),any())).thenAnswer(i->
-            ((String)i.getArgument(0)).contains("SELECT status") ? "EM_EXECUCAO" : "DEMANDA_UFX");
-        var job=job(ScheduleJob.DEMANDA_UFX);
+            ((String)i.getArgument(0)).contains("SELECT status") ? "EM_EXECUCAO" : "DEMANDA");
+        var job=job(ScheduleJob.DEMANDA);
         var service=service(fixture,job,Runnable::run);
         service.consumirSolicitacoes();verify(job).run();
         verify(db).update(contains("status='CONCLUIDA'"),eq(pending));
@@ -83,12 +83,56 @@ class LoadSchedulerTest {
     }
 
     @Test void recuperacaoConfirmaTravaAntesDeInterromper() throws Exception {
-        when(db.queryForList(anyString(),eq(String.class))).thenReturn(List.of("DEMANDA_UFX"));
+        when(db.queryForList(anyString(),eq(String.class))).thenReturn(List.of("DEMANDA"));
         for(boolean free:List.of(true,false)) {
             var fixture=new JdbcLoadFixture();fixture.lockedRecovery=free;
-            service(fixture,job(ScheduleJob.DEMANDA_UFX),Runnable::run).recuperarInterrompidos();
+            service(fixture,job(ScheduleJob.DEMANDA),Runnable::run).recuperarInterrompidos();
             assertEquals(free,fixture.statements.stream().anyMatch(s->s.contains("mensagem_erro='Execução interrompida'")));
         }
+    }
+
+    @Test void rotinaUnificadaPublicaTodasAsFontesComUmDisparoManual() throws Exception {
+        var fixture=new JdbcLoadFixture();
+        var environment=new StandardEnvironment();
+        environment.getPropertySources().addFirst(new MapPropertySource("test",Map.of(
+            "MYSQL_IND_HOST","127.0.0.1","MYSQL_IND_PORT","1","MYSQL_IND_DATABASE","teste",
+            "MYSQL_IND_USER","teste","MYSQL_IND_PASSWORD","teste")));
+        var scheduler=new AgendamentoForecastV2(fixture.destination,fixture.source,fixture.source,environment,Runnable::run);
+        var usuario=UUID.randomUUID();
+        var solicitacao=UUID.randomUUID();
+        DisparoCarga.definir("MANUAL",usuario,solicitacao);
+        try(var drivers=mockStatic(java.sql.DriverManager.class)) {
+            drivers.when(()->java.sql.DriverManager.getConnection(anyString(),any(java.util.Properties.class)))
+                .thenReturn(fixture.origin);
+            for(var job:scheduler.jobs()) job.run();
+            var registros=fixture.commands.stream().filter(c->c.sql().contains("INSERT INTO processamento")).toList();
+            assertEquals(21,registros.size());
+            var gerais=registros.stream().filter(c->c.parameters().get(9)==null).toList();
+            assertEquals(7,gerais.size());
+            for(var geral:gerais) {
+                assertEquals(solicitacao,geral.parameters().get(8));
+                var filhos=registros.stream().filter(c->geral.parameters().get(1).equals(c.parameters().get(9))).toList();
+                assertFalse(filhos.isEmpty());
+                assertTrue(filhos.stream().allMatch(c->c.parameters().get(8)==null));
+            }
+            assertEquals(solicitacao,DisparoCarga.atual().solicitacao());
+        } finally { DisparoCarga.limpar(); }
+    }
+
+    @Test void falhaEmUmaFonteNaoImpedeAsDemaisEEncerraGrupoComFalha() throws Exception {
+        var fixture=new JdbcLoadFixture();
+        var ruim=mock(javax.sql.DataSource.class);
+        when(ruim.getConnection()).thenThrow(new java.sql.SQLException("Origem indisponível"));
+        var scheduler=new AgendamentoForecastV2(fixture.destination,ruim,fixture.source,new StandardEnvironment(),Runnable::run);
+        var job=scheduler.jobs().stream().filter(j->j.getJob()==ScheduleJob.ESTOQUE_SEGREGADO).findFirst().orElseThrow();
+        assertThrows(IllegalStateException.class,job::run);
+        verify(fixture.source).getConnection();
+        var registros=fixture.commands.stream().filter(c->c.sql().contains("INSERT INTO processamento")).toList();
+        assertEquals(3,registros.size());
+        var idGeral=registros.getFirst().parameters().get(1);
+        assertTrue(fixture.commands.stream().anyMatch(c->c.sql().contains("status='FALHOU'")
+            && idGeral.equals(c.parameters().get(2))));
+        assertNull(DisparoCarga.atual());
     }
 
     @Test void registroDasCargasIdentificaFontesECategoriasSemCronFixo() throws Exception {
@@ -98,9 +142,9 @@ class LoadSchedulerTest {
             "MYSQL_IND_HOST","127.0.0.1","MYSQL_IND_PORT","1","MYSQL_IND_DATABASE","teste",
             "MYSQL_IND_USER","teste","MYSQL_IND_PASSWORD","teste")));
         var scheduler=new AgendamentoForecastV2(fixture.destination,fixture.source,fixture.source,environment,Runnable::run);
-        assertEquals(14,scheduler.jobs().size());
+        assertEquals(7,scheduler.jobs().size());
         for(var job:scheduler.jobs()) {
-            if(job.getJob().name().endsWith("_IND") || job.getJob()==ScheduleJob.ESTOQUE_IND_INTERNO) {
+            if(java.util.Set.of(ScheduleJob.PRODUTOS,ScheduleJob.CUSTOS,ScheduleJob.ESTOQUE_INTERNO).contains(job.getJob())) {
                 assertThrows(IllegalStateException.class,job::run);
             } else job.run();
         }

@@ -27,11 +27,11 @@ public class ScheduleExecucaoController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Mono<Map<String,Object>> executar(@PathVariable UUID id,@AuthenticationPrincipal UsuarioModel usuario) {
         return banco.sql("""
-            SELECT job FROM config_schedule WHERE id=:id
+            SELECT job FROM agendamento_rotina WHERE id=:id
             """).bind("id",id).map((r,m)->r.get("job",String.class)).one()
             .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND,"Rotina não encontrada")))
             .flatMap(rotina->banco.sql("""
-                INSERT INTO schedule_solicitacao(schedule_id,solicitado_por)
+                INSERT INTO agendamento_solicitacao(agendamento_id,solicitado_por)
                 SELECT :id,:usuario WHERE NOT EXISTS (
                     SELECT 1 FROM processamento WHERE rotina=:rotina AND status='INICIADO')
                 ON CONFLICT DO NOTHING RETURNING id
@@ -58,10 +58,10 @@ public class ScheduleExecucaoController {
             }
             ordem=" ORDER BY "+coluna+" "+direcaoOrdenacao+", p.id";
         }
-        var base=" FROM processamento p JOIN config_schedule s ON s.job=p.rotina WHERE s.id=:id";
+        var base=" FROM processamento p JOIN agendamento_rotina s ON s.job=p.rotina WHERE s.id=:id AND p.processamento_pai_id IS NULL";
         var linhas=banco.sql("""
             SELECT p.id,p.rotina,p.fonte,p.categoria,p.status,p.tipo_disparo,p.solicitado_por,
-                p.iniciado_em,p.concluido_em,p.atividade_em,p.mensagem_erro
+                p.iniciado_em,p.concluido_em,p.atividade_em,p.mensagem_erro,p.processamento_pai_id
             """+base+ordem+" LIMIT :limite OFFSET :offset")
             .bind("id",id).bind("limite",tamanhoPagina).bind("offset",(long)(numeroPagina-1)*tamanhoPagina)
             .fetch().all().collectList();
@@ -77,10 +77,10 @@ public class ScheduleExecucaoController {
             SELECT s.id,s.job,s.cron,s.ativo,p.id AS processamento_id,p.status,p.iniciado_em,
                 p.concluido_em,p.mensagem_erro,
                 extract(epoch FROM coalesce(p.concluido_em,clock_timestamp())-p.iniciado_em) AS duracao_segundos,
-                (SELECT max(concluido_em) FROM processamento h WHERE h.rotina=s.job
+                (SELECT max(concluido_em) FROM processamento h WHERE h.rotina=s.job AND h.processamento_pai_id IS NULL
                     AND h.status='CONCLUIDO') AS ultimo_sucesso_em
-            FROM config_schedule s LEFT JOIN LATERAL (
-                SELECT * FROM processamento h WHERE h.rotina=s.job
+            FROM agendamento_rotina s LEFT JOIN LATERAL (
+                SELECT * FROM processamento h WHERE h.rotina=s.job AND h.processamento_pai_id IS NULL
                 ORDER BY h.iniciado_em DESC,h.id DESC LIMIT 1
             ) p ON true
             """).fetch().all().map(row -> {
@@ -92,9 +92,17 @@ public class ScheduleExecucaoController {
             });
     }
 
+    @GetMapping("/processamentos/{id}/origens")
+    public reactor.core.publisher.Flux<Map<String,Object>> origens(@PathVariable UUID id) {
+        return banco.sql("""
+            SELECT id,rotina,fonte,categoria,status,iniciado_em,concluido_em,mensagem_erro
+            FROM processamento WHERE processamento_pai_id=:id
+            """).bind("id",id).fetch().all();
+    }
+
     @GetMapping("/solicitacoes/{id}")
     public Mono<Map<String,Object>> solicitacao(@PathVariable UUID id) {
-        return banco.sql("SELECT id,schedule_id,status,solicitado_em,concluido_em,mensagem FROM schedule_solicitacao WHERE id=:id")
+        return banco.sql("SELECT id,agendamento_id AS schedule_id,status,solicitado_em,concluido_em,mensagem FROM agendamento_solicitacao WHERE id=:id")
             .bind("id",id).fetch().one()
             .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND,"Solicitação não encontrada")));
     }

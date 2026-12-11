@@ -96,8 +96,8 @@ public class AnvisaRepositoryCustomImpl implements AnvisaRepositoryCustom {
 
         return databaseClient.sql("""
                         select e.descricao, o.fonte as viman, o.codigo_empresa
-                        from novo_estoque_empresa_origem o
-                        join novo_estoque_empresa e on e.cnpj = o.cnpj_titular
+                        from empresa_origem o
+                        join empresa e on e.cnpj = o.cnpj_titular
                         order by o.fonte, e.descricao, o.codigo_empresa
                         """)
                 .map((row, metadata) -> new EmpresaConsulta(
@@ -113,7 +113,7 @@ public class AnvisaRepositoryCustomImpl implements AnvisaRepositoryCustom {
 
         return databaseClient.sql("""
                         select fonte as viman, codigo_empresa as cod_empresa, codigo_produto as cod_produto, descricao
-                        from novo_estoque_produto
+                        from produto
                         where ativo and btrim(anvisa) = :codAnvisa
                         order by fonte, codigo_empresa, codigo_produto, descricao
                         """)

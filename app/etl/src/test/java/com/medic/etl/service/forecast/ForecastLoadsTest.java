@@ -93,7 +93,7 @@ class ForecastLoadsTest {
         CarregarDemandaForecast.executarCarga(f.destination,f.source);
         verify(f.data).commit();
         assertEquals(2002,f.batches.size());
-        assertTrue(f.statements.stream().anyMatch(s->s.contains("INSERT INTO novo_forecast_aprovado_dia")));
+        assertTrue(f.statements.stream().anyMatch(s->s.contains("INSERT INTO demanda_aprovada_dia")));
         var nulls=new JdbcLoadFixture();nulls.values.put("data_aprovada",null);nulls.values.put("codigo_ibge",null);
         CarregarDemandaForecast.executarCarga(nulls.destination,nulls.source);
         assertNull(nulls.batches.getFirst().get(4));assertNull(nulls.batches.getFirst().get(9));

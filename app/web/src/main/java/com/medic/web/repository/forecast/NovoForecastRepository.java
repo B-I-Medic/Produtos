@@ -21,7 +21,7 @@ import java.util.Objects;
 
 @Repository
 public class NovoForecastRepository {
-    private static final String ORIGEM = " FROM novo_forecast_item_atual WHERE ";
+    private static final String ORIGEM = " FROM vw_forecast_produto_atual WHERE ";
     private static final String TOTAIS = """
         sum(estoque_total) AS estoque_total, sum(demanda) AS demanda, sum(necessidade) AS necessidade
         """;
@@ -97,11 +97,11 @@ public class NovoForecastRepository {
                    c.referencia_em, c.concluida_em
             FROM (VALUES ('UFX', 'INTERNO'), ('UFX', 'SEGREGADO'), ('UFX', 'VP'),
                          ('S00', 'INTERNO'), ('S00', 'SEGREGADO'), ('S00', 'ARMAZENADO'), ('IND', 'INTERNO')) v(fonte, consulta)
-            LEFT JOIN novo_estoque_carga c ON c.fonte = v.fonte AND c.categoria = v.consulta AND c.publicada
+            LEFT JOIN carga_estoque c ON c.fonte = v.fonte AND c.categoria = v.consulta AND c.publicada
             UNION ALL
             SELECT 'UFX', 'DEMANDA', c.data_referencia, NULL::timestamptz, c.concluida_em
             FROM (VALUES (1)) base(id)
-            LEFT JOIN novo_forecast_demanda_carga c ON c.publicada
+            LEFT JOIN carga_demanda c ON c.publicada
             ORDER BY fonte, consulta
             """).map((row, metadata) -> new Carga(row.get("fonte", String.class),
                 row.get("consulta", String.class), row.get("data_referencia", LocalDate.class),
@@ -119,14 +119,14 @@ public class NovoForecastRepository {
                    coalesce(d.bloco3, 0) AS bloco3, coalesce(d.aprovados, 0) AS aprovados,
                    coalesce(agenda.total, 0) AS aprovados_7_dias, agenda.datas, agenda.quantidades
             FROM item i
-            LEFT JOIN novo_forecast_demanda_carga c ON c.publicada
+            LEFT JOIN carga_demanda c ON c.publicada
             LEFT JOIN LATERAL (
                 SELECT sum(d.consumo_bloco_1) AS bloco1, sum(d.consumo_bloco_2) AS bloco2,
                        sum(d.consumo_bloco_3) AS bloco3, sum(d.quantidade_orcamentos_aprovados) AS aprovados,
                        array_agg(d.codigo_empresa) AS empresas
-                FROM novo_forecast_demanda d
-                JOIN novo_estoque_empresa_origem e ON e.fonte = d.fonte AND e.codigo_empresa = d.codigo_empresa
-                LEFT JOIN novo_estoque_produto p ON p.fonte = d.fonte
+                FROM demanda_produto d
+                JOIN empresa_origem e ON e.fonte = d.fonte AND e.codigo_empresa = d.codigo_empresa
+                LEFT JOIN produto p ON p.fonte = d.fonte
                     AND p.codigo_empresa = d.codigo_empresa AND p.codigo_produto = d.codigo_produto
                 WHERE d.carga_id = c.id AND e.cnpj_titular = i.cnpj_titular
                     AND btrim(p.codigo_tipo) ~ '^1([.]0+)?$'
@@ -139,7 +139,7 @@ public class NovoForecastRepository {
                        array_agg(qtd ORDER BY data) AS quantidades
                 FROM (
                     SELECT a.data_prevista AS data, sum(a.quantidade) AS qtd
-                    FROM novo_forecast_aprovado_dia a
+                    FROM demanda_aprovada_dia a
                     WHERE a.carga_id = c.id AND a.codigo_empresa = ANY(d.empresas)
                         AND a.cod_ibge = i.cod_ibge AND a.codigo_produto = i.codigo_produto
                         AND a.data_prevista >= c.data_referencia AND a.data_prevista < c.data_referencia + 7
