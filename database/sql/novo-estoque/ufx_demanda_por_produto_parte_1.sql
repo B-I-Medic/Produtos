@@ -10,7 +10,7 @@ SELECT
 FROM (
     SELECT
         p.VPCODP AS produto,
-        v.VACLFT AS cliente_ibge,
+        v.VACODC AS cliente_ibge,
         CAST(NULL AS INTEGER) AS data_aprovada,
         SUM(CASE WHEN v.VADTPV < {{INICIO_BLOCO_2}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_1,
         SUM(CASE WHEN v.VADTPV >= {{INICIO_BLOCO_2}} AND v.VADTPV < {{INICIO_BLOCO_3}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_2,
@@ -23,7 +23,7 @@ FROM (
       AND v.VASITU IN (50, 60, 70, 71)
       AND v.VATIPO IN ('VD', 'VU')
       AND p.VPQTUT <> 0
-    GROUP BY p.VPCODP, v.VACLFT
+    GROUP BY p.VPCODP, v.VACODC
     UNION ALL
     SELECT
         i.IVCODP AS produto,
@@ -58,7 +58,7 @@ SELECT
 FROM (
     SELECT
         p.VPCODP AS produto,
-        v.VACLFT AS cliente_ibge,
+        v.VACODC AS cliente_ibge,
         CAST(NULL AS INTEGER) AS data_aprovada,
         SUM(CASE WHEN v.VADTPV < {{INICIO_BLOCO_2}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_1,
         SUM(CASE WHEN v.VADTPV >= {{INICIO_BLOCO_2}} AND v.VADTPV < {{INICIO_BLOCO_3}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_2,
@@ -71,7 +71,7 @@ FROM (
       AND v.VASITU IN (50, 60, 70, 71)
       AND v.VATIPO IN ('VD', 'VU')
       AND p.VPQTUT <> 0
-    GROUP BY p.VPCODP, v.VACLFT
+    GROUP BY p.VPCODP, v.VACODC
     UNION ALL
     SELECT
         i.IVCODP AS produto,
@@ -106,7 +106,7 @@ SELECT
 FROM (
     SELECT
         p.VPCODP AS produto,
-        v.VACLFT AS cliente_ibge,
+        v.VACODC AS cliente_ibge,
         CAST(NULL AS INTEGER) AS data_aprovada,
         SUM(CASE WHEN v.VADTPV < {{INICIO_BLOCO_2}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_1,
         SUM(CASE WHEN v.VADTPV >= {{INICIO_BLOCO_2}} AND v.VADTPV < {{INICIO_BLOCO_3}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_2,
@@ -119,7 +119,7 @@ FROM (
       AND v.VASITU IN (50, 60, 70, 71)
       AND v.VATIPO IN ('VD', 'VU')
       AND p.VPQTUT <> 0
-    GROUP BY p.VPCODP, v.VACLFT
+    GROUP BY p.VPCODP, v.VACODC
     UNION ALL
     SELECT
         i.IVCODP AS produto,
@@ -154,7 +154,7 @@ SELECT
 FROM (
     SELECT
         p.VPCODP AS produto,
-        v.VACLFT AS cliente_ibge,
+        v.VACODC AS cliente_ibge,
         CAST(NULL AS INTEGER) AS data_aprovada,
         SUM(CASE WHEN v.VADTPV < {{INICIO_BLOCO_2}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_1,
         SUM(CASE WHEN v.VADTPV >= {{INICIO_BLOCO_2}} AND v.VADTPV < {{INICIO_BLOCO_3}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_2,
@@ -167,7 +167,7 @@ FROM (
       AND v.VASITU IN (50, 60, 70, 71)
       AND v.VATIPO IN ('VD', 'VU')
       AND p.VPQTUT <> 0
-    GROUP BY p.VPCODP, v.VACLFT
+    GROUP BY p.VPCODP, v.VACODC
     UNION ALL
     SELECT
         i.IVCODP AS produto,
@@ -202,7 +202,7 @@ SELECT
 FROM (
     SELECT
         p.VPCODP AS produto,
-        v.VACLFT AS cliente_ibge,
+        v.VACODC AS cliente_ibge,
         CAST(NULL AS INTEGER) AS data_aprovada,
         SUM(CASE WHEN v.VADTPV < {{INICIO_BLOCO_2}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_1,
         SUM(CASE WHEN v.VADTPV >= {{INICIO_BLOCO_2}} AND v.VADTPV < {{INICIO_BLOCO_3}} THEN p.VPQTUT ELSE 0 END) AS consumo_bloco_2,
@@ -215,7 +215,7 @@ FROM (
       AND v.VASITU IN (50, 60, 70, 71)
       AND v.VATIPO IN ('VD', 'VU')
       AND p.VPQTUT <> 0
-    GROUP BY p.VPCODP, v.VACLFT
+    GROUP BY p.VPCODP, v.VACODC
     UNION ALL
     SELECT
         i.IVCODP AS produto,
